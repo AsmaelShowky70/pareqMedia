@@ -354,13 +354,9 @@
                 <div>
                     <label class="block font-bold text-gray-300 mb-1">الدولة</label>
                     <select id="qc_country" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
-                        <option value="مصر">مصر</option>
-                        <option value="السعودية">المملكة العربية السعودية</option>
-                        <option value="الأردن">المملكة الأردنية</option>
-                        <option value="سلطنة عمان">سلطنة عمان</option>
-                        <option value="ليبيا">ليبيا</option>
-                        <option value="قطر">دولة قطر</option>
-                        <option value="الإمارات">دولة الإمارات</option>
+                        @foreach(\App\Support\Countries::arab() as $countryVal => $countryLabel)
+                        <option value="{{ $countryVal }}">{{ $countryLabel }}</option>
+                        @endforeach
                     </select>
                 </div>
 

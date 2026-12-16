@@ -258,13 +258,9 @@
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">الدولة</label>
                         <select name="country" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white focus:outline-none focus:border-brand-gold">
-                            <option value="مصر">مصر</option>
-                            <option value="السعودية">المملكة العربية السعودية</option>
-                            <option value="الإمارات">الإمارات</option>
-                            <option value="الأردن">الأردن</option>
-                            <option value="عمان">سلطنة عمان</option>
-                            <option value="ليبيا">ليبيا</option>
-                            <option value="قطر">قطر</option>
+                            @foreach(\App\Support\Countries::arab() as $countryVal => $countryLabel)
+                            <option value="{{ $countryVal }}">{{ $countryLabel }}</option>
+                            @endforeach
                         </select>
                     </div>
                 </div>
@@ -343,7 +339,11 @@
                     </div>
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">الدولة</label>
-                        <input type="text" name="country" required :value="selectedClient ? selectedClient.country : 'مصر'" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white focus:outline-none focus:border-brand-gold">
+                        <select name="country" required :value="selectedClient ? selectedClient.country : 'مصر'" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white focus:outline-none focus:border-brand-gold">
+                            @foreach(\App\Support\Countries::arab() as $countryVal => $countryLabel)
+                            <option value="{{ $countryVal }}" :selected="selectedClient && (selectedClient.country === '{{ $countryVal }}' || selectedClient.country === '{{ $countryLabel }}')">{{ $countryLabel }}</option>
+                            @endforeach
+                        </select>
                     </div>
                 </div>
 

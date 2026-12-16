@@ -73,7 +73,7 @@ class PortfolioAdminController extends Controller
             $file->move($uploadPath, $filename);
             $validated['image'] = '/uploads/services/' . $filename;
         } elseif (!empty($validated['image'])) {
-            $validated['image'] = \App\Support\MediaHelper::convertToDirectCdnUrl($validated['image']);
+            $validated['image'] = \App\Support\MediaHelper::downloadAndCacheGoogleDrive($validated['image']);
         }
 
         // Auto generate slug
@@ -125,7 +125,7 @@ class PortfolioAdminController extends Controller
             $file->move($uploadPath, $filename);
             $validated['image'] = '/uploads/services/' . $filename;
         } elseif (!empty($validated['image'])) {
-            $validated['image'] = \App\Support\MediaHelper::convertToDirectCdnUrl($validated['image']);
+            $validated['image'] = \App\Support\MediaHelper::downloadAndCacheGoogleDrive($validated['image']);
         }
 
         $validated['is_active'] = $request->boolean('is_active');
@@ -849,26 +849,32 @@ class PortfolioAdminController extends Controller
             }
         }
 
-        // Direct cURL stream to bypass mobile Safari cross-origin tracking/cookie restrictions
-        $directUrl = 'https://lh3.googleusercontent.com/d/' . $id;
-        $ch = curl_init($directUrl);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 8);
-        curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
-        $data = curl_exec($ch);
-        $contentType = curl_getinfo($ch, CURLINFO_CONTENT_TYPE) ?: 'image/png';
-        curl_close($ch);
+        // Direct cURL stream fallback (only if response is a genuine image, never HTML)
+        $candidates = [
+            'https://drive.google.com/thumbnail?id=' . $id . '&sz=w1920',
+            'https://lh3.googleusercontent.com/d/' . $id . '=w1920',
+        ];
+        foreach ($candidates as $directUrl) {
+            $ch = curl_init($directUrl);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
+            curl_setopt($ch, CURLOPT_TIMEOUT, 8);
+            curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36');
+            $data = curl_exec($ch);
+            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $contentType = curl_getinfo($ch, CURLINFO_CONTENT_TYPE) ?: 'image/jpeg';
+            curl_close($ch);
 
-        if ($data && strlen($data) > 300) {
-            return response($data, 200, [
-                'Content-Type' => $contentType,
-                'Cache-Control' => 'public, max-age=31536000',
-                'Access-Control-Allow-Origin' => '*',
-            ]);
+            if ($httpCode === 200 && is_string($data) && \App\Support\MediaHelper::detectValidImageExtension($data, is_string($contentType) ? $contentType : null) !== null) {
+                return response($data, 200, [
+                    'Content-Type' => $contentType,
+                    'Cache-Control' => 'public, max-age=31536000',
+                    'Access-Control-Allow-Origin' => '*',
+                ]);
+            }
         }
 
-        return redirect($directUrl);
+        return redirect('https://drive.google.com/thumbnail?id=' . $id . '&sz=w1920');
     }
 }

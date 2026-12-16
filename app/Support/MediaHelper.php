@@ -54,6 +54,68 @@ class MediaHelper
     }
 
     /**
+     * Validate that raw bytes are genuinely an image (not an HTML error/login page).
+     * Returns the detected file extension ('jpg', 'png', 'webp', 'gif', 'svg') or null if invalid.
+     */
+    public static function detectValidImageExtension(string $data, ?string $contentType = null): ?string
+    {
+        if (strlen($data) < 64) {
+            return null;
+        }
+
+        $ct = strtolower((string) $contentType);
+        if (str_contains($ct, 'text/html') || str_contains($ct, 'application/xhtml')) {
+            return null;
+        }
+
+        $head = ltrim(substr($data, 0, 512));
+        $headLower = strtolower($head);
+        if (str_starts_with($headLower, '<!doctype') || str_starts_with($headLower, '<html') || str_starts_with($headLower, '<head') || str_starts_with($headLower, '<script')) {
+            return null;
+        }
+
+        // Binary magic bytes checks (100% reliable)
+        if (str_starts_with($data, "\xFF\xD8\xFF")) {
+            return 'jpg';
+        }
+        if (str_starts_with($data, "\x89PNG\r\n\x1A\n")) {
+            return 'png';
+        }
+        if (str_starts_with($data, 'GIF87a') || str_starts_with($data, 'GIF89a')) {
+            return 'gif';
+        }
+        if (strlen($data) > 12 && substr($data, 0, 4) === 'RIFF' && substr($data, 8, 4) === 'WEBP') {
+            return 'webp';
+        }
+
+        // Genuine SVG only (must start with <?xml or <svg and never contain <html)
+        if ((str_starts_with($headLower, '<svg') || str_starts_with($headLower, '<?xml'))
+            && str_contains($headLower, '<svg')
+            && ! str_contains($headLower, '<html')
+        ) {
+            return 'svg';
+        }
+
+        return null;
+    }
+
+    /**
+     * Verify an already-cached file on disk is a genuine image and not a corrupted HTML page.
+     */
+    public static function isCachedFileValid(string $filepath): bool
+    {
+        if (! file_exists($filepath) || filesize($filepath) < 64) {
+            return false;
+        }
+        $sample = @file_get_contents($filepath, false, null, 0, 512);
+        if (! is_string($sample)) {
+            return false;
+        }
+
+        return self::detectValidImageExtension($sample) !== null;
+    }
+
+    /**
      * Download and cache a Google Drive image locally to public/uploads/drive_cache/.
      * Returns the local relative URL (e.g. /uploads/drive_cache/{id}.png) or fallback CDN URL.
      */
@@ -73,16 +135,23 @@ class MediaHelper
             @mkdir($cacheDir, 0755, true);
         }
 
-        // Check if already downloaded
+        // Check if already downloaded AND valid (self-heal corrupted HTML cache files)
         $existing = glob($cacheDir . DIRECTORY_SEPARATOR . $id . '.*');
         if (!empty($existing)) {
-            return '/uploads/drive_cache/' . basename($existing[0]);
+            foreach ($existing as $cachedFile) {
+                if (self::isCachedFileValid($cachedFile)) {
+                    return '/uploads/drive_cache/' . basename($cachedFile);
+                }
+                // Corrupted HTML file cached under an image extension — delete it!
+                @unlink($cachedFile);
+            }
         }
 
-        // Download candidates in order of reliability
+        // Download candidates in order of highest reliability for public Drive files
         $candidates = [
+            'https://drive.google.com/thumbnail?id=' . $id . '&sz=w1920',
+            'https://lh3.googleusercontent.com/d/' . $id . '=w1920',
             'https://lh3.googleusercontent.com/d/' . $id,
-            'https://drive.google.com/thumbnail?id=' . $id . '&sz=w1600',
             'https://drive.google.com/uc?export=view&id=' . $id,
         ];
 
@@ -90,37 +159,28 @@ class MediaHelper
             $ch = curl_init($candidate);
             curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
             curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
             curl_setopt($ch, CURLOPT_TIMEOUT, 10);
-            curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
+            curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36');
             $data = curl_exec($ch);
             $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
             $contentType = curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
             curl_close($ch);
 
-            if ($httpCode === 200 && is_string($data) && strlen($data) > 300) {
-                // Detect extension
-                $ext = 'png';
-                if (str_contains($contentType, 'jpeg') || str_contains($contentType, 'jpg') || str_starts_with($data, "\xFF\xD8\xFF")) {
-                    $ext = 'jpg';
-                } elseif (str_contains($contentType, 'webp') || (strlen($data) > 12 && substr($data, 8, 4) === 'WEBP')) {
-                    $ext = 'webp';
-                } elseif (str_contains($contentType, 'svg') || str_contains($data, '<svg')) {
-                    $ext = 'svg';
-                } elseif (str_contains($contentType, 'gif') || str_starts_with($data, 'GIF8')) {
-                    $ext = 'gif';
+            if ($httpCode === 200 && is_string($data)) {
+                $ext = self::detectValidImageExtension($data, is_string($contentType) ? $contentType : null);
+                if ($ext !== null) {
+                    $filename = $id . '.' . $ext;
+                    $filepath = $cacheDir . DIRECTORY_SEPARATOR . $filename;
+                    @file_put_contents($filepath, $data);
+
+                    return '/uploads/drive_cache/' . $filename;
                 }
-
-                $filename = $id . '.' . $ext;
-                $filepath = $cacheDir . DIRECTORY_SEPARATOR . $filename;
-                @file_put_contents($filepath, $data);
-
-                return '/uploads/drive_cache/' . $filename;
             }
         }
 
-        // Fallback to high-speed CDN if cURL fails
-        return 'https://lh3.googleusercontent.com/d/' . $id;
+        // Fallback to direct Drive thumbnail URL (loads cleanly in browser with referrerpolicy=no-referrer)
+        return 'https://drive.google.com/thumbnail?id=' . $id . '&sz=w1920';
     }
 
     /**
@@ -205,14 +265,20 @@ class MediaHelper
         // Check if it's a drive_cache path or Google Drive / CDN link
         $id = self::extractGoogleDriveId($url);
         if ($id) {
-            // If local cached file exists on disk (e.g. partner logo), use it directly:
+            // If local cached file exists on disk AND is a valid image, use it directly:
             $cacheDir = public_path('uploads/drive_cache');
             $existing = glob($cacheDir . DIRECTORY_SEPARATOR . $id . '.*');
-            if (!empty($existing) && file_exists($existing[0])) {
-                return asset('uploads/drive_cache/' . basename($existing[0]));
+            if (!empty($existing)) {
+                foreach ($existing as $cachedFile) {
+                    if (self::isCachedFileValid($cachedFile)) {
+                        return asset('uploads/drive_cache/' . basename($cachedFile));
+                    }
+                    // Self-heal corrupted cache file
+                    @unlink($cachedFile);
+                }
             }
 
-            // Fallback to internal same-domain stream route (auto-downloads, caches on disk, and streams HTTP 200)
+            // Fallback to internal same-domain stream route (auto-downloads, validates, caches on disk, and streams HTTP 200)
             return url('/media/drive/' . $id);
         }
 

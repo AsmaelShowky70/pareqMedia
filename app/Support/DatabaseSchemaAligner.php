@@ -849,6 +849,12 @@ class DatabaseSchemaAligner
             if (!Schema::hasColumn('tasks', 'project_id')) {
                 $columnsToAdd[] = "ADD COLUMN `project_id` bigint(20) UNSIGNED DEFAULT NULL";
             }
+            if (!Schema::hasColumn('tasks', 'download_size_mb')) {
+                $columnsToAdd[] = "ADD COLUMN `download_size_mb` decimal(12,2) DEFAULT NULL";
+            }
+            if (!Schema::hasColumn('tasks', 'upload_size_mb')) {
+                $columnsToAdd[] = "ADD COLUMN `upload_size_mb` decimal(12,2) DEFAULT NULL";
+            }
 
             if (!empty($columnsToAdd)) {
                 DB::statement("ALTER TABLE `tasks` " . implode(', ', $columnsToAdd));

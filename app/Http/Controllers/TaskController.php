@@ -5,28 +5,36 @@ namespace App\Http\Controllers;
 use App\Models\Client;
 use App\Models\PlatformNotification;
 use App\Models\Project;
+use App\Models\SiteSetting;
 use App\Models\Task;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class TaskController extends Controller
 {
     public function index(Request $request)
     {
         \App\Support\DatabaseSchemaAligner::alignTasks();
+        \App\Support\DatabaseSchemaAligner::alignSiteSettings();
 
         $user = Auth::user();
-        $query = Task::with(['assignee', 'client', 'project', 'creator']);
+        $selectedYear = (int) $request->get('year', Carbon::now()->year);
+        $selectedMonthParam = $request->get('month', (string) Carbon::now()->month);
+        $selectedMonth = $selectedMonthParam === 'all' ? 'all' : max(1, min(12, (int) $selectedMonthParam));
+
+        $baseQuery = Task::with(['assignee', 'client', 'project', 'creator']);
 
         // 1. Employee Isolation: Employees ONLY see their own assigned tasks
         if ($user->isEmployee()) {
-            $query->where('assigned_to', $user->id);
+            $baseQuery->where('assigned_to', $user->id);
         }
         // 2. Content Creator Isolation: Content Creators ONLY see tasks of their assigned projects or tasks they created!
         elseif ($user->isContentCreator()) {
-            $query->where(function ($q) use ($user) {
+            $baseQuery->where(function ($q) use ($user) {
                 $q->whereHas('project', function ($pq) use ($user) {
                     $pq->where('content_creator_id', $user->id);
                 })->orWhere('created_by', $user->id);
@@ -34,29 +42,60 @@ class TaskController extends Controller
         }
         // 3. Admin / General Manager: Sees all, can filter by creator or assignee
         elseif ($request->filled('assigned_to')) {
-            $query->where('assigned_to', $request->assigned_to);
+            $baseQuery->where('assigned_to', $request->assigned_to);
         }
 
         if ($request->filled('status')) {
-            $query->where('status', $request->status);
+            $baseQuery->where('status', $request->status);
         }
 
         if ($request->filled('department')) {
-            $query->where('department', $request->department);
+            $baseQuery->where('department', $request->department);
         }
 
         if ($request->filled('search')) {
             $search = $request->search;
-            $query->where(function ($q) use ($search) {
+            $baseQuery->where(function ($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
                     ->orWhere('notes', 'like', "%{$search}%")
                     ->orWhere('location_address', 'like', "%{$search}%");
             });
         }
 
-        $tasks = $query->orderByRaw("CASE status WHEN 'in_progress' THEN 1 WHEN 'not_started' THEN 2 WHEN 'on_leave' THEN 3 WHEN 'completed' THEN 4 ELSE 5 END")
+        // Compute per-month task counts for the selected year (using delivery_deadline or created_at)
+        $yearTasksForCounts = (clone $baseQuery)
+            ->whereRaw('YEAR(COALESCE(delivery_deadline, created_at)) = ?', [$selectedYear])
+            ->get(['id', 'delivery_deadline', 'created_at']);
+
+        $monthCounts = array_fill(1, 12, 0);
+        foreach ($yearTasksForCounts as $yt) {
+            $dateRef = $yt->delivery_deadline ?? $yt->created_at;
+            if ($dateRef) {
+                $m = (int) Carbon::parse($dateRef)->month;
+                if (isset($monthCounts[$m])) {
+                    $monthCounts[$m]++;
+                }
+            }
+        }
+        $yearTotalCount = $yearTasksForCounts->count();
+
+        // Filter tasks by selected year & month
+        $query = clone $baseQuery;
+        $query->whereRaw('YEAR(COALESCE(delivery_deadline, created_at)) = ?', [$selectedYear]);
+        if ($selectedMonth !== 'all') {
+            $query->whereRaw('MONTH(COALESCE(delivery_deadline, created_at)) = ?', [$selectedMonth]);
+        }
+
+        $tasks = $query->orderByRaw("CASE status WHEN 'in_progress' THEN 1 WHEN 'not_started' THEN 2 WHEN 'not_worked' THEN 3 WHEN 'on_leave' THEN 4 WHEN 'completed' THEN 5 ELSE 6 END")
             ->orderBy('delivery_deadline', 'asc')
             ->get();
+
+        // Calculate exact monthly internet data consumption (download & upload in MB & GB)
+        $totalDownloadMb = (float) $tasks->sum(fn ($t) => (float) ($t->download_size_mb ?? 0));
+        $totalUploadMb = (float) $tasks->sum(fn ($t) => (float) ($t->upload_size_mb ?? 0));
+        $downloadSummary = Task::formatDataSizeSummary($totalDownloadMb);
+        $uploadSummary = Task::formatDataSizeSummary($totalUploadMb);
+        $combinedSummary = Task::formatDataSizeSummary($totalDownloadMb + $totalUploadMb);
 
         // Assignable employees
         $employees = User::where('is_active', true)->where('role', 'employee')->get();
@@ -70,20 +109,47 @@ class TaskController extends Controller
         $projects = $projectsQuery->orderBy('title')->get();
 
         $statuses = Task::getStatuses();
-        $viewMode = $request->get('view', 'kanban'); // 'kanban' or 'list'
+        $departments = Task::getDepartments();
+        $colorPresets = Task::getColorPresets();
+        $arabicMonths = Task::getArabicMonths();
+        $availableYears = range(Carbon::now()->year - 1, Carbon::now()->year + 2);
+        $viewMode = $request->get('view', 'list'); // default to 'list' or 'kanban'
 
-        return view('tasks.index', compact('tasks', 'employees', 'clients', 'projects', 'statuses', 'viewMode', 'user'));
+        return view('tasks.index', compact(
+            'tasks',
+            'employees',
+            'clients',
+            'projects',
+            'statuses',
+            'departments',
+            'colorPresets',
+            'arabicMonths',
+            'selectedYear',
+            'selectedMonth',
+            'availableYears',
+            'monthCounts',
+            'yearTotalCount',
+            'totalDownloadMb',
+            'totalUploadMb',
+            'downloadSummary',
+            'uploadSummary',
+            'combinedSummary',
+            'viewMode',
+            'user'
+        ));
     }
 
     public function store(Request $request)
     {
         $user = Auth::user();
 
+        $validStatuses = array_keys(Task::getStatuses());
+
         $validated = $request->validate([
             'title' => 'required|string|max:255',
             'assigned_to' => 'required|exists:users,id',
-            'department' => 'required|string',
-            'status' => 'required|in:not_started,in_progress,completed,cancelled,on_leave',
+            'department' => 'required|string|max:100',
+            'status' => ['required', Rule::in($validStatuses)],
             'delivery_deadline' => 'nullable|date',
             'daily_delivery_deadline' => 'nullable|string|max:255',
             'material_link' => 'nullable|string',
@@ -92,6 +158,11 @@ class TaskController extends Controller
             'priority' => 'required|in:low,medium,high,urgent',
             'client_id' => 'nullable|exists:clients,id',
             'project_id' => 'nullable|exists:projects,id',
+            // Video Editing Data Usage (MB / GB)
+            'download_size_value' => 'nullable|numeric|min:0',
+            'download_size_unit' => 'nullable|in:mb,gb',
+            'upload_size_value' => 'nullable|numeric|min:0',
+            'upload_size_unit' => 'nullable|in:mb,gb',
             // Photographer Location fields
             'location_address' => 'nullable|string|max:500',
             'location_map_url' => 'nullable|string|max:1000',
@@ -99,6 +170,11 @@ class TaskController extends Controller
             'location_lng' => 'nullable|numeric|between:-180,180',
             'geofence_radius_meters' => 'nullable|integer|min:20|max:1000',
         ]);
+
+        // Convert download / upload size into exact MB
+        $validated['download_size_mb'] = $this->convertToMb($request->input('download_size_value'), $request->input('download_size_unit', 'mb'));
+        $validated['upload_size_mb'] = $this->convertToMb($request->input('upload_size_value'), $request->input('upload_size_unit', 'mb'));
+        unset($validated['download_size_value'], $validated['download_size_unit'], $validated['upload_size_value'], $validated['upload_size_unit']);
 
         // Content creator verification: if project specified, must belong to them
         if ($user->isContentCreator() && ! empty($validated['project_id'])) {
@@ -164,11 +240,13 @@ class TaskController extends Controller
             }
         }
 
+        $validStatuses = array_keys(Task::getStatuses());
+
         $validated = $request->validate([
             'title' => 'sometimes|required|string|max:255',
             'assigned_to' => 'sometimes|required|exists:users,id',
-            'department' => 'sometimes|required|string',
-            'status' => 'sometimes|required|in:not_started,in_progress,completed,cancelled,on_leave',
+            'department' => 'sometimes|required|string|max:100',
+            'status' => ['sometimes', 'required', Rule::in($validStatuses)],
             'delivery_deadline' => 'nullable|date',
             'daily_delivery_deadline' => 'nullable|string|max:255',
             'material_link' => 'nullable|string',
@@ -177,12 +255,25 @@ class TaskController extends Controller
             'priority' => 'sometimes|required|in:low,medium,high,urgent',
             'client_id' => 'nullable|exists:clients,id',
             'project_id' => 'nullable|exists:projects,id',
+            // Video Editing Data Usage (MB / GB)
+            'download_size_value' => 'nullable|numeric|min:0',
+            'download_size_unit' => 'nullable|in:mb,gb',
+            'upload_size_value' => 'nullable|numeric|min:0',
+            'upload_size_unit' => 'nullable|in:mb,gb',
             'location_address' => 'nullable|string|max:500',
             'location_map_url' => 'nullable|string|max:1000',
             'location_lat' => 'nullable|numeric|between:-90,90',
             'location_lng' => 'nullable|numeric|between:-180,180',
             'geofence_radius_meters' => 'nullable|integer|min:20|max:1000',
         ]);
+
+        if ($request->has('download_size_value')) {
+            $validated['download_size_mb'] = $this->convertToMb($request->input('download_size_value'), $request->input('download_size_unit', 'mb'));
+        }
+        if ($request->has('upload_size_value')) {
+            $validated['upload_size_mb'] = $this->convertToMb($request->input('upload_size_value'), $request->input('upload_size_unit', 'mb'));
+        }
+        unset($validated['download_size_value'], $validated['download_size_unit'], $validated['upload_size_value'], $validated['upload_size_unit']);
 
         if (isset($validated['status'])) {
             if ($validated['status'] === Task::STATUS_COMPLETED && $task->status !== Task::STATUS_COMPLETED) {
@@ -207,8 +298,10 @@ class TaskController extends Controller
 
     public function updateStatus(Request $request, Task $task)
     {
+        $validStatuses = array_keys(Task::getStatuses());
+
         $validated = $request->validate([
-            'status' => 'required|in:not_started,in_progress,completed,cancelled,on_leave',
+            'status' => ['required', Rule::in($validStatuses)],
         ]);
 
         $completedAt = $validated['status'] === Task::STATUS_COMPLETED ? Carbon::now() : null;
@@ -500,6 +593,143 @@ class TaskController extends Controller
         $task->delete();
 
         return back()->with('success', 'تم حذف المهمة بنجاح.');
+    }
+
+    // =========================================================================
+    // DYNAMIC TASK OPTIONS MANAGEMENT (STATUSES & DEPARTMENTS)
+    // =========================================================================
+
+    public function storeStatusOption(Request $request)
+    {
+        if (Auth::user()->isEmployee()) {
+            abort(403, 'غير مصرح للموظفين بتعديل قوائم الحالات.');
+        }
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:80',
+            'color_preset' => 'nullable|string',
+        ]);
+
+        \App\Support\DatabaseSchemaAligner::alignSiteSettings();
+        $statuses = Task::getStatuses();
+        $presets = Task::getColorPresets();
+        $preset = $presets[$validated['color_preset'] ?? 'blue'] ?? $presets['blue'];
+
+        $baseKey = Str::slug($validated['name'], '_');
+        if (empty($baseKey)) {
+            $baseKey = 'status_'.substr(md5($validated['name'].microtime()), 0, 8);
+        }
+        $key = $baseKey;
+        $i = 1;
+        while (isset($statuses[$key])) {
+            $key = $baseKey.'_'.$i++;
+        }
+
+        $statuses[$key] = [
+            'name' => trim($validated['name']),
+            'color' => $preset['color'],
+            'badge' => $preset['badge'],
+        ];
+
+        SiteSetting::set('task_statuses_config', json_encode($statuses, JSON_UNESCAPED_UNICODE));
+        Task::clearOptionCaches();
+
+        return back()->with('success', "تمت إضافة الحالة الجديدة ({$validated['name']}) بنجاح.");
+    }
+
+    public function destroyStatusOption(string $key)
+    {
+        if (Auth::user()->isEmployee()) {
+            abort(403, 'غير مصرح للموظفين بحذف الحالات.');
+        }
+
+        $statuses = Task::getStatuses();
+        if (count($statuses) <= 1) {
+            return back()->with('error', 'لا يمكن حذف آخر حالة متبقية في النظام.');
+        }
+
+        if (isset($statuses[$key])) {
+            $removedName = $statuses[$key]['name'] ?? $key;
+            unset($statuses[$key]);
+            SiteSetting::set('task_statuses_config', json_encode($statuses, JSON_UNESCAPED_UNICODE));
+            Task::clearOptionCaches();
+
+            return back()->with('success', "تم حذف الحالة ({$removedName}) بنجاح.");
+        }
+
+        return back()->with('error', 'الحالة غير موجودة.');
+    }
+
+    public function storeDepartmentOption(Request $request)
+    {
+        if (Auth::user()->isEmployee()) {
+            abort(403, 'غير مصرح للموظفين بتعديل قوائم الأقسام.');
+        }
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:100',
+        ]);
+
+        \App\Support\DatabaseSchemaAligner::alignSiteSettings();
+        $departments = Task::getDepartments();
+
+        $baseKey = Str::slug($validated['name'], '_');
+        if (empty($baseKey)) {
+            $baseKey = 'dept_'.substr(md5($validated['name'].microtime()), 0, 8);
+        }
+        $key = $baseKey;
+        $i = 1;
+        while (isset($departments[$key])) {
+            $key = $baseKey.'_'.$i++;
+        }
+
+        $departments[$key] = trim($validated['name']);
+
+        SiteSetting::set('task_departments_config', json_encode($departments, JSON_UNESCAPED_UNICODE));
+        Task::clearOptionCaches();
+
+        return back()->with('success', "تمت إضافة القسم الجديد ({$validated['name']}) بنجاح.");
+    }
+
+    public function destroyDepartmentOption(string $key)
+    {
+        if (Auth::user()->isEmployee()) {
+            abort(403, 'غير مصرح للموظفين بحذف الأقسام.');
+        }
+
+        $departments = Task::getDepartments();
+        if (count($departments) <= 1) {
+            return back()->with('error', 'لا يمكن حذف آخر قسم متبقي في النظام.');
+        }
+
+        if (isset($departments[$key])) {
+            $removedName = $departments[$key];
+            unset($departments[$key]);
+            SiteSetting::set('task_departments_config', json_encode($departments, JSON_UNESCAPED_UNICODE));
+            Task::clearOptionCaches();
+
+            return back()->with('success', "تم حذف القسم ({$removedName}) بنجاح.");
+        }
+
+        return back()->with('error', 'القسم غير موجود.');
+    }
+
+    /**
+     * Convert numeric size + unit ('mb' or 'gb') to exact megabytes (1 GB = 1024 MB).
+     */
+    private function convertToMb($value, ?string $unit): ?float
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        $num = (float) $value;
+        if ($num < 0) {
+            return null;
+        }
+
+        return strtolower((string) $unit) === 'gb'
+            ? round($num * 1024, 2)
+            : round($num, 2);
     }
 
     /**

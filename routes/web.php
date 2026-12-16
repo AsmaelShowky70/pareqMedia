@@ -69,6 +69,12 @@ Route::middleware('auth')->group(function () {
     Route::post('/tasks/{task}/deliver', [TaskController::class, 'deliver'])->name('tasks.deliver');
     Route::delete('/tasks/{task}', [TaskController::class, 'destroy'])->name('tasks.destroy');
 
+    // Dynamic Task Options Management (Statuses & Departments)
+    Route::post('/tasks/options/statuses', [TaskController::class, 'storeStatusOption'])->name('tasks.options.statuses.store');
+    Route::delete('/tasks/options/statuses/{key}', [TaskController::class, 'destroyStatusOption'])->name('tasks.options.statuses.destroy');
+    Route::post('/tasks/options/departments', [TaskController::class, 'storeDepartmentOption'])->name('tasks.options.departments.store');
+    Route::delete('/tasks/options/departments/{key}', [TaskController::class, 'destroyDepartmentOption'])->name('tasks.options.departments.destroy');
+
     // Photographer Field Workflow (GPS & Geofencing Attendance)
     Route::post('/tasks/{task}/photographer/accept', [TaskController::class, 'photographerAccept'])->name('tasks.photographer.accept');
     Route::post('/tasks/{task}/photographer/checkin', [TaskController::class, 'photographerCheckin'])->name('tasks.photographer.checkin');

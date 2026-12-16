@@ -645,7 +645,7 @@
                     </div>
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">الدولة</label>
-                        <input type="text" name="client_country" placeholder="الأردن / السعودية / مصر..." class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
+                        <input type="text" name="client_country" list="arab-countries-list" placeholder="اختر أو اكتب الدولة العربية..." class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
                     </div>
                 </div>
 
@@ -891,7 +891,7 @@
                     </div>
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">الدولة</label>
-                        <input type="text" name="client_country" x-bind:value="selectedPortfolio ? selectedPortfolio.client_country : ''" placeholder="الأردن / السعودية / مصر..." class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
+                        <input type="text" name="client_country" list="arab-countries-list" x-bind:value="selectedPortfolio ? selectedPortfolio.client_country : ''" placeholder="اختر أو اكتب الدولة العربية..." class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
                     </div>
                 </div>
 
@@ -2170,7 +2170,7 @@
                 <div class="grid grid-cols-3 gap-3">
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">الدولة / المدينة</label>
-                        <input type="text" name="client_country" placeholder="الرياض، السعودية" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
+                        <input type="text" name="client_country" list="arab-countries-list" placeholder="الرياض، السعودية" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
                     </div>
                     <div>
                         <label class="block font-bold text-amber-300 mb-1">نوع الفيدباك <span class="text-red-400">*</span></label>
@@ -2368,7 +2368,12 @@
                 <div class="grid grid-cols-3 gap-3">
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">الدولة / المدينة</label>
-                        <input type="text" name="client_country" x-bind:value="selectedTestimonial ? selectedTestimonial.client_country : ''" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
+                        <input type="text" name="client_country" list="arab-countries-list" x-bind:value="selectedTestimonial ? selectedTestimonial.client_country : ''" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
+                        <datalist id="arab-countries-list">
+                            @foreach(\App\Support\Countries::arab() as $countryVal => $countryLabel)
+                            <option value="{{ $countryVal }}">{{ $countryLabel }}</option>
+                            @endforeach
+                        </datalist>
                     </div>
                     <div>
                         <label class="block font-bold text-amber-300 mb-1">نوع الفيدباك <span class="text-red-400">*</span></label>

@@ -25,6 +25,9 @@ class Task extends Model
         'notes',
         'priority',
         'completed_at',
+        // Video Editing Data Usage Tracking (MB)
+        'download_size_mb',
+        'upload_size_mb',
         // Photographer & Location fields
         'location_address',
         'location_map_url',
@@ -54,6 +57,8 @@ class Task extends Model
         'photographer_arrival_lng' => 'float',
         'geofence_radius_meters' => 'integer',
         'photographer_arrival_distance_meters' => 'integer',
+        'download_size_mb' => 'float',
+        'upload_size_mb' => 'float',
     ];
 
     public const STATUS_NOT_STARTED = 'not_started';
@@ -62,39 +67,176 @@ class Task extends Model
 
     public const STATUS_COMPLETED = 'completed';
 
+    public const STATUS_NOT_WORKED = 'not_worked';
+
     public const STATUS_CANCELLED = 'cancelled';
 
     public const STATUS_ON_LEAVE = 'on_leave';
 
-    public static function getStatuses(): array
+    protected static ?array $cachedStatuses = null;
+
+    protected static ?array $cachedDepartments = null;
+
+    public static function clearOptionCaches(): void
+    {
+        self::$cachedStatuses = null;
+        self::$cachedDepartments = null;
+    }
+
+    public static function getDefaultStatuses(): array
     {
         return [
             self::STATUS_NOT_STARTED => [
                 'name' => 'لم تبدأ',
-                'badge' => 'bg-slate-500/15 text-slate-400 border-slate-500/30',
+                'badge' => 'bg-slate-500/20 text-slate-200 border-slate-400/40',
                 'color' => '#64748b',
             ],
             self::STATUS_IN_PROGRESS => [
                 'name' => 'جاري العمل',
-                'badge' => 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+                'badge' => 'bg-amber-500/20 text-amber-300 border-amber-400/40',
                 'color' => '#f59e0b',
             ],
             self::STATUS_COMPLETED => [
                 'name' => 'مكتمل',
-                'badge' => 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+                'badge' => 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40',
                 'color' => '#10b981',
+            ],
+            self::STATUS_NOT_WORKED => [
+                'name' => 'لم يتم العمل',
+                'badge' => 'bg-orange-500/20 text-orange-300 border-orange-400/40',
+                'color' => '#f97316',
             ],
             self::STATUS_CANCELLED => [
                 'name' => 'إلغاء المشروع',
-                'badge' => 'bg-rose-500/15 text-rose-400 border-rose-500/30',
+                'badge' => 'bg-rose-500/20 text-rose-300 border-rose-400/40',
                 'color' => '#ef4444',
             ],
             self::STATUS_ON_LEAVE => [
                 'name' => 'اجازه',
-                'badge' => 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+                'badge' => 'bg-purple-500/20 text-purple-200 border-purple-400/40',
                 'color' => '#a855f7',
             ],
         ];
+    }
+
+    public static function getStatuses(): array
+    {
+        if (self::$cachedStatuses !== null) {
+            return self::$cachedStatuses;
+        }
+
+        $raw = SiteSetting::get('task_statuses_config');
+        if (! empty($raw)) {
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded) && ! empty($decoded)) {
+                return self::$cachedStatuses = $decoded;
+            }
+        }
+
+        return self::$cachedStatuses = self::getDefaultStatuses();
+    }
+
+    public static function getDefaultDepartments(): array
+    {
+        return [
+            'editing' => 'مونتاج وبوست برودكشن',
+            'video' => 'تصوير سينمائي وميداني',
+            'design' => 'تصميم جرافيك وهويات',
+            'media_buyer' => 'إعلانات ممولة وميديا باينج',
+            'management' => 'إدارة ومتابعة',
+        ];
+    }
+
+    public static function getDepartments(): array
+    {
+        if (self::$cachedDepartments !== null) {
+            return self::$cachedDepartments;
+        }
+
+        $raw = SiteSetting::get('task_departments_config');
+        if (! empty($raw)) {
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded) && ! empty($decoded)) {
+                return self::$cachedDepartments = $decoded;
+            }
+        }
+
+        return self::$cachedDepartments = self::getDefaultDepartments();
+    }
+
+    public static function getColorPresets(): array
+    {
+        return [
+            'slate' => ['label' => 'رمادي', 'color' => '#64748b', 'badge' => 'bg-slate-500/20 text-slate-200 border-slate-400/40'],
+            'amber' => ['label' => 'ذهبي / أصفر', 'color' => '#f59e0b', 'badge' => 'bg-amber-500/20 text-amber-300 border-amber-400/40'],
+            'emerald' => ['label' => 'أخضر', 'color' => '#10b981', 'badge' => 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'],
+            'orange' => ['label' => 'برتقالي', 'color' => '#f97316', 'badge' => 'bg-orange-500/20 text-orange-300 border-orange-400/40'],
+            'rose' => ['label' => 'أحمر', 'color' => '#ef4444', 'badge' => 'bg-rose-500/20 text-rose-300 border-rose-400/40'],
+            'purple' => ['label' => 'بنفسجي', 'color' => '#a855f7', 'badge' => 'bg-purple-500/20 text-purple-200 border-purple-400/40'],
+            'blue' => ['label' => 'أزرق', 'color' => '#3b82f6', 'badge' => 'bg-blue-500/20 text-blue-300 border-blue-400/40'],
+            'cyan' => ['label' => 'سماوي', 'color' => '#06b6d4', 'badge' => 'bg-cyan-500/20 text-cyan-300 border-cyan-400/40'],
+            'pink' => ['label' => 'وردي', 'color' => '#ec4899', 'badge' => 'bg-pink-500/20 text-pink-300 border-pink-400/40'],
+        ];
+    }
+
+    public static function getArabicMonths(): array
+    {
+        return [
+            1 => 'يناير',
+            2 => 'فبراير',
+            3 => 'مارس',
+            4 => 'أبريل',
+            5 => 'مايو',
+            6 => 'يونيو',
+            7 => 'يوليو',
+            8 => 'أغسطس',
+            9 => 'سبتمبر',
+            10 => 'أكتوبر',
+            11 => 'نوفمبر',
+            12 => 'ديسمبر',
+        ];
+    }
+
+    public static function formatDataSize(?float $mb): string
+    {
+        if ($mb === null || $mb <= 0) {
+            return '-';
+        }
+
+        if ($mb >= 1024) {
+            $gb = rtrim(rtrim(number_format($mb / 1024, 2, '.', ''), '0'), '.');
+
+            return $gb.' جيجابايت';
+        }
+
+        $formattedMb = rtrim(rtrim(number_format($mb, 2, '.', ''), '0'), '.');
+
+        return $formattedMb.' ميجابايت';
+    }
+
+    public static function formatDataSizeSummary(float $totalMb): array
+    {
+        $gb = round($totalMb / 1024, 2);
+        $mb = round($totalMb, 2);
+        $gbClean = rtrim(rtrim(number_format($gb, 2, '.', ''), '0'), '.');
+        $mbClean = rtrim(rtrim(number_format($mb, 2, '.', ''), '0'), '.');
+
+        return [
+            'gb' => $gbClean,
+            'mb' => $mbClean,
+            'primary' => $totalMb >= 1024 ? ($gbClean.' جيجابايت') : ($mbClean.' ميجابايت'),
+            'secondary' => $totalMb >= 1024 ? ($mbClean.' ميجابايت') : ($gbClean.' جيجابايت'),
+        ];
+    }
+
+    public function isEditingDepartment(): bool
+    {
+        if ($this->department === 'editing') {
+            return true;
+        }
+        $deptName = mb_strtolower($this->department_arabic.' '.$this->department);
+
+        return str_contains($deptName, 'مونتاج') || str_contains($deptName, 'edit') || str_contains($deptName, 'montage');
     }
 
     public function project()
@@ -133,14 +275,9 @@ class Task extends Model
 
     public function getDepartmentArabicAttribute(): string
     {
-        return match ($this->department) {
-            'editing' => 'مونتاج وبوست برودكشن',
-            'video' => 'تصوير سينمائي وميداني',
-            'design' => 'تصميم جرافيك وهويات',
-            'media_buyer' => 'إعلانات ممولة وميديا باينج',
-            'management' => 'إدارة ومتابعة',
-            default => 'عام',
-        };
+        $departments = self::getDepartments();
+
+        return $departments[$this->department] ?? ($this->department ?: 'عام');
     }
 
     /**

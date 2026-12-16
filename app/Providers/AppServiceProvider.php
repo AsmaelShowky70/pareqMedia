@@ -31,8 +31,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Auto align database schema in web runtime if tables differ
         try {
-            $lockPath = storage_path('framework/schema_aligned_v4.lock');
+            $lockPath = storage_path('framework/schema_aligned_v5.lock');
             if (!file_exists($lockPath)) {
+                @unlink(storage_path('framework/schema_aligned_v4.lock'));
                 @unlink(storage_path('framework/schema_aligned_v3.lock'));
                 @unlink(storage_path('framework/schema_aligned_v2.lock'));
                 \App\Support\DatabaseSchemaAligner::align();

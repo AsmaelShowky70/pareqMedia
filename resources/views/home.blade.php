@@ -592,6 +592,7 @@
                 'icon' => $s->display_icon,
                 'desc' => $s->short_description,
                 'img' => $s->display_image,
+                'drive_id' => \App\Support\MediaHelper::extractGoogleDriveId($s->image),
             ];
         }
     }
@@ -699,7 +700,9 @@
                          class="absolute w-[310px] sm:w-[440px] md:w-[540px] lg:w-[600px] h-[175px] sm:h-[248px] md:h-[304px] lg:h-[338px] rounded-3xl overflow-hidden cursor-pointer transition-all duration-500 ease-out shadow-2xl group flex flex-col justify-between select-none bg-[#1B082B]">
                          
                          <!-- Full Background Card Image with Gradient Overlay -->
-                         <img :src="srv.img" :alt="srv.title" class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-108">
+                         <img :src="srv.img" :alt="srv.title" referrerpolicy="no-referrer"
+                              x-on:error="if (!$el.dataset.retry && srv.drive_id) { $el.dataset.retry = '1'; $el.src = 'https://drive.google.com/thumbnail?id=' + srv.drive_id + '&sz=w1920'; } else if ($el.dataset.retry === '1' && srv.drive_id) { $el.dataset.retry = '2'; $el.src = 'https://lh3.googleusercontent.com/d/' + srv.drive_id + '=w1920'; } else if ($el.dataset.retry !== 'fallback') { $el.dataset.retry = 'fallback'; $el.src = '{{ asset('images/portfolio/social_1.webp') }}'; }"
+                              class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-108">
                          <div class="absolute inset-0 bg-gradient-to-t from-black/95 via-black/25 to-black/60"></div>
                          
                          <!-- Top Bar: Number Pill & Subtitle Badge -->
