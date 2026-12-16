@@ -16,6 +16,8 @@
     selectedTask: null,
     createDept: '{{ array_key_first($departments) ?? 'editing' }}',
     editDept: 'editing',
+    editAssignedTo: '',
+    editStatus: 'in_progress',
     editDownloadVal: '',
     editDownloadUnit: 'mb',
     editUploadVal: '',
@@ -31,6 +33,8 @@
     openEditModal(task) {
         this.selectedTask = task;
         this.editDept = task.department || 'editing';
+        this.editAssignedTo = task.assigned_to ? String(task.assigned_to) : '';
+        this.editStatus = task.status || 'in_progress';
         if (task.download_size_mb !== null && task.download_size_mb !== '' && parseFloat(task.download_size_mb) > 0) {
             const dMb = parseFloat(task.download_size_mb);
             if (dMb >= 1024) {
@@ -933,10 +937,10 @@
                     @if(!Auth::user()->isEmployee())
                     <div>
                         <label class="block font-bold text-gray-200 mb-1">الموظف المكلف</label>
-                        <select name="assigned_to" required
+                        <select name="assigned_to" required x-model="editAssignedTo"
                                 class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white font-bold text-xs focus:outline-none focus:border-brand-gold">
                             @foreach($employees as $emp)
-                            <option value="{{ $emp->id }}" :selected="selectedTask && selectedTask.assigned_to == {{ $emp->id }}">
+                            <option value="{{ $emp->id }}">
                                 {{ $emp->name }} — {{ $emp->job_title }}
                             </option>
                             @endforeach
@@ -956,10 +960,10 @@
 
                     <div>
                         <label class="block font-bold text-gray-200 mb-1">الحالة</label>
-                        <select name="status" required
+                        <select name="status" required x-model="editStatus"
                                 class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white font-bold text-xs focus:outline-none focus:border-brand-gold">
                             @foreach($statuses as $sKey => $sData)
-                            <option value="{{ $sKey }}" :selected="selectedTask && selectedTask.status == '{{ $sKey }}'">{{ $sData['name'] }}</option>
+                            <option value="{{ $sKey }}">{{ $sData['name'] }}</option>
                             @endforeach
                         </select>
                     </div>
