@@ -52,7 +52,7 @@ return [
     |
     */
 
-    'url' => env('APP_URL', 'https://plum-starling-777345.hostingersite.com'),
+    'url' => env('APP_URL', 'https://pariqagency.com'),
 
     /*
     |--------------------------------------------------------------------------

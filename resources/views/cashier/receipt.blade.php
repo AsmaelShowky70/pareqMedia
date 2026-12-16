@@ -181,7 +181,7 @@
         <div class="pt-8 mt-6 border-t-2 border-slate-100 flex items-end justify-between text-xs text-slate-500 relative z-10">
             <div class="text-right space-y-1">
                 <div class="font-bold text-slate-800">شركة بريق للتسويق الإلكتروني (Pariq Media Agency)</div>
-                <div>الموقع الإلكتروني: <a href="https://plum-starling-777345.hostingersite.com" class="text-amber-600 underline font-semibold">pariqagency.com</a></div>
+                <div>الموقع الإلكتروني: <a href="https://pariqagency.com" class="text-amber-600 underline font-semibold">pariqagency.com</a></div>
                 <div>خدمة العملاء والدعم الفني: +201062330838</div>
                 <div class="text-[10px] text-slate-400">وثيقة إلكترونية معتمدة صادرة من نظام الحسابات المركزي لوكالة بريق.</div>
             </div>
