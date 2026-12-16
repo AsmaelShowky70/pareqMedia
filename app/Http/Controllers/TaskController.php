@@ -332,14 +332,29 @@ class TaskController extends Controller
         $validated = $request->validate([
             'delivery_link' => 'required|url',
             'notes' => 'nullable|string',
+            'download_size_value' => 'nullable|numeric|min:0',
+            'download_size_unit' => 'nullable|in:mb,gb',
+            'upload_size_value' => 'nullable|numeric|min:0',
+            'upload_size_unit' => 'nullable|in:mb,gb',
         ]);
 
-        $task->update([
+        \App\Support\DatabaseSchemaAligner::alignTasks();
+
+        $updatePayload = [
             'delivery_link' => $validated['delivery_link'],
             'notes' => ($task->notes ?? '')."\n[تسليم بواسطة {$user->name} - ".Carbon::now()->format('Y-m-d H:i').']: '.($validated['notes'] ?? 'تم إرفاق رابط التسليم'),
             'status' => Task::STATUS_COMPLETED,
             'completed_at' => Carbon::now(),
-        ]);
+        ];
+
+        if ($request->filled('download_size_value')) {
+            $updatePayload['download_size_mb'] = $this->convertToMb($request->input('download_size_value'), $request->input('download_size_unit', 'mb'));
+        }
+        if ($request->filled('upload_size_value')) {
+            $updatePayload['upload_size_mb'] = $this->convertToMb($request->input('upload_size_value'), $request->input('upload_size_unit', 'mb'));
+        }
+
+        $task->update($updatePayload);
 
         // 1. Notify Assigning Content Creator (if exists)
         if ($task->project && $task->project->content_creator_id) {
@@ -637,6 +652,28 @@ class TaskController extends Controller
         return back()->with('success', "تمت إضافة الحالة الجديدة ({$validated['name']}) بنجاح.");
     }
 
+    public function updateStatusOption(Request $request, string $key)
+    {
+        if (Auth::user()->isEmployee()) {
+            abort(403, 'غير مصرح للموظفين بتعديل الحالات.');
+        }
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:80',
+        ]);
+
+        $statuses = Task::getStatuses();
+        if (isset($statuses[$key])) {
+            $statuses[$key]['name'] = trim($validated['name']);
+            SiteSetting::set('task_statuses_config', json_encode($statuses, JSON_UNESCAPED_UNICODE));
+            Task::clearOptionCaches();
+
+            return back()->with('success', "تم تعديل اسم الحالة إلى ({$validated['name']}) بنجاح.");
+        }
+
+        return back()->with('error', 'الحالة غير موجودة.');
+    }
+
     public function destroyStatusOption(string $key)
     {
         if (Auth::user()->isEmployee()) {
@@ -689,6 +726,28 @@ class TaskController extends Controller
         Task::clearOptionCaches();
 
         return back()->with('success', "تمت إضافة القسم الجديد ({$validated['name']}) بنجاح.");
+    }
+
+    public function updateDepartmentOption(Request $request, string $key)
+    {
+        if (Auth::user()->isEmployee()) {
+            abort(403, 'غير مصرح للموظفين بتعديل الأقسام.');
+        }
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:100',
+        ]);
+
+        $departments = Task::getDepartments();
+        if (isset($departments[$key])) {
+            $departments[$key] = trim($validated['name']);
+            SiteSetting::set('task_departments_config', json_encode($departments, JSON_UNESCAPED_UNICODE));
+            Task::clearOptionCaches();
+
+            return back()->with('success', "تم تعديل اسم القسم إلى ({$validated['name']}) بنجاح.");
+        }
+
+        return back()->with('error', 'القسم غير موجود.');
     }
 
     public function destroyDepartmentOption(string $key)

@@ -133,6 +133,11 @@ class User extends Authenticatable
 
     public function getDepartmentNameArabicAttribute(): string
     {
+        $dynamicDepts = Task::getDepartments();
+        if (isset($dynamicDepts[$this->department])) {
+            return $dynamicDepts[$this->department];
+        }
+
         return match ($this->department) {
             'video' => 'قسم التصوير والإنتاج',
             'editing' => 'قسم المونتاج والبوست برودكشن',
@@ -140,7 +145,7 @@ class User extends Authenticatable
             'media_buyer' => 'قسم الإعلانات والميديا باينج',
             'accounting' => 'قسم الحسابات والكاشير',
             'management' => 'الإدارة العامة',
-            default => 'فريق العمل العام',
+            default => $this->department ?: 'فريق العمل العام',
         };
     }
 }

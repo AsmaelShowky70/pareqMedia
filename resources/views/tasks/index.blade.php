@@ -472,24 +472,28 @@
                         </td>
                         <td class="py-3.5 px-3 whitespace-nowrap bg-red-950/35 border-x border-red-500/15">
                             @if($t->isEditingDepartment() || $t->download_size_mb > 0)
-                                @if($t->download_size_mb > 0)
-                                <span class="text-amber-300 font-black">{{ \App\Models\Task::formatDataSize($t->download_size_mb) }}</span>
-                                @else
-                                <span class="text-gray-400 font-bold">لم يُسجل</span>
-                                @endif
+                                <button type="button" @click="openEditModal({{ Js::from($t) }})" class="hover:underline text-right" title="اضغط لتسجيل أو تعديل مساحة تنزيل الداتا">
+                                    @if($t->download_size_mb > 0)
+                                    <span class="text-amber-300 font-black">{{ \App\Models\Task::formatDataSize($t->download_size_mb) }}</span>
+                                    @else
+                                    <span class="text-amber-200/80 font-bold text-[11px]"><i class="fa-solid fa-plus-circle ml-1"></i>تسجيل مساحة</span>
+                                    @endif
+                                </button>
                             @else
-                                <span class="text-gray-500 font-bold">-</span>
+                                <span class="text-gray-300 font-bold">-</span>
                             @endif
                         </td>
                         <td class="py-3.5 px-3 whitespace-nowrap bg-sky-950/35 border-l border-sky-500/15">
                             @if($t->isEditingDepartment() || $t->upload_size_mb > 0)
-                                @if($t->upload_size_mb > 0)
-                                <span class="text-sky-300 font-black">{{ \App\Models\Task::formatDataSize($t->upload_size_mb) }}</span>
-                                @else
-                                <span class="text-gray-400 font-bold">لم يُسجل</span>
-                                @endif
+                                <button type="button" @click="openEditModal({{ Js::from($t) }})" class="hover:underline text-right" title="اضغط لتسجيل أو تعديل مساحة رفع الشغل">
+                                    @if($t->upload_size_mb > 0)
+                                    <span class="text-sky-300 font-black">{{ \App\Models\Task::formatDataSize($t->upload_size_mb) }}</span>
+                                    @else
+                                    <span class="text-sky-200/80 font-bold text-[11px]"><i class="fa-solid fa-plus-circle ml-1"></i>تسجيل مساحة</span>
+                                    @endif
+                                </button>
                             @else
-                                <span class="text-gray-500 font-bold">-</span>
+                                <span class="text-gray-300 font-bold">-</span>
                             @endif
                         </td>
                         <td class="py-3.5 px-3 whitespace-nowrap">
@@ -642,14 +646,20 @@
                     <div class="space-y-2 max-h-60 overflow-y-auto pl-1">
                         @foreach($statuses as $sKey => $sData)
                         <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-brand-dark/60 border border-brand-border/60">
-                            <div class="flex items-center gap-2">
+                            <form method="POST" action="{{ route('tasks.options.statuses.update', $sKey) }}" class="flex items-center gap-2 flex-1 min-w-0">
+                                @csrf
+                                @method('PUT')
                                 <span class="w-3 h-3 rounded-full shrink-0" style="background-color: {{ $sData['color'] }}"></span>
-                                <span class="font-bold text-white">{{ $sData['name'] }}</span>
-                            </div>
+                                <input type="text" name="name" value="{{ $sData['name'] }}" required
+                                       class="flex-1 min-w-0 bg-transparent border-b border-transparent focus:border-brand-gold text-white font-bold text-xs py-0.5 focus:outline-none">
+                                <button type="submit" class="text-emerald-400 hover:text-emerald-300 px-1.5 py-1 rounded-lg hover:bg-emerald-500/10 transition shrink-0" title="حفظ التعديل">
+                                    <i class="fa-solid fa-check"></i>
+                                </button>
+                            </form>
                             <form method="POST" action="{{ route('tasks.options.statuses.destroy', $sKey) }}" onsubmit="return confirm('هل تريد حذف الحالة ({{ $sData['name'] }})؟')">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="text-gray-400 hover:text-rose-400 px-2 py-1 rounded-lg hover:bg-rose-500/10 transition" title="حذف الحالة">
+                                <button type="submit" class="text-gray-400 hover:text-rose-400 px-1.5 py-1 rounded-lg hover:bg-rose-500/10 transition shrink-0" title="حذف الحالة">
                                     <i class="fa-solid fa-trash-can"></i>
                                 </button>
                             </form>
@@ -688,11 +698,19 @@
                     <div class="space-y-2 max-h-60 overflow-y-auto pl-1">
                         @foreach($departments as $dKey => $dName)
                         <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-brand-dark/60 border border-brand-border/60">
-                            <span class="font-bold text-white">{{ $dName }}</span>
+                            <form method="POST" action="{{ route('tasks.options.departments.update', $dKey) }}" class="flex items-center gap-2 flex-1 min-w-0">
+                                @csrf
+                                @method('PUT')
+                                <input type="text" name="name" value="{{ $dName }}" required
+                                       class="flex-1 min-w-0 bg-transparent border-b border-transparent focus:border-brand-gold text-white font-bold text-xs py-0.5 focus:outline-none">
+                                <button type="submit" class="text-emerald-400 hover:text-emerald-300 px-1.5 py-1 rounded-lg hover:bg-emerald-500/10 transition shrink-0" title="حفظ التعديل">
+                                    <i class="fa-solid fa-check"></i>
+                                </button>
+                            </form>
                             <form method="POST" action="{{ route('tasks.options.departments.destroy', $dKey) }}" onsubmit="return confirm('هل تريد حذف القسم ({{ $dName }})؟')">
                                 @csrf
                                 @method('DELETE')
-                                <button type="submit" class="text-gray-400 hover:text-rose-400 px-2 py-1 rounded-lg hover:bg-rose-500/10 transition" title="حذف القسم">
+                                <button type="submit" class="text-gray-400 hover:text-rose-400 px-1.5 py-1 rounded-lg hover:bg-rose-500/10 transition shrink-0" title="حذف القسم">
                                     <i class="fa-solid fa-trash-can"></i>
                                 </button>
                             </form>

@@ -71,8 +71,10 @@ Route::middleware('auth')->group(function () {
 
     // Dynamic Task Options Management (Statuses & Departments)
     Route::post('/tasks/options/statuses', [TaskController::class, 'storeStatusOption'])->name('tasks.options.statuses.store');
+    Route::put('/tasks/options/statuses/{key}', [TaskController::class, 'updateStatusOption'])->name('tasks.options.statuses.update');
     Route::delete('/tasks/options/statuses/{key}', [TaskController::class, 'destroyStatusOption'])->name('tasks.options.statuses.destroy');
     Route::post('/tasks/options/departments', [TaskController::class, 'storeDepartmentOption'])->name('tasks.options.departments.store');
+    Route::put('/tasks/options/departments/{key}', [TaskController::class, 'updateDepartmentOption'])->name('tasks.options.departments.update');
     Route::delete('/tasks/options/departments/{key}', [TaskController::class, 'destroyDepartmentOption'])->name('tasks.options.departments.destroy');
 
     // Photographer Field Workflow (GPS & Geofencing Attendance)

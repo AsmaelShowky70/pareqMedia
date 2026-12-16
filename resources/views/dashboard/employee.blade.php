@@ -270,7 +270,7 @@
                         @endif
                     </div>
 
-                    <button @click="openDeliverModal({{ $task->id }}, '{{ addslashes($task->title) }}', '{{ addslashes($task->delivery_link ?? '') }}')"
+                    <button @click="openDeliverModal({{ $task->id }}, {{ Js::from($task->title) }}, {{ Js::from($task->delivery_link ?? '') }}, {{ $task->isEditingDepartment() ? 'true' : 'false' }}, {{ $task->download_size_mb ?? 'null' }}, {{ $task->upload_size_mb ?? 'null' }})"
                             type="button" 
                             class="px-4 py-2 rounded-xl bg-brand-yellow hover:bg-brand-gold text-brand-dark font-black text-xs transition flex items-center gap-1.5 shadow">
                         <i class="fa-solid fa-cloud-arrow-up"></i>
@@ -318,6 +318,38 @@
                            placeholder="https://drive.google.com/drive/folders/...">
                 </div>
 
+                <!-- Download & Upload Data Sizes for Video Editing Tasks -->
+                <div x-show="activeTask && activeTask.is_editing" class="p-3 rounded-xl bg-gradient-to-l from-red-950/40 via-brand-purple/50 to-sky-950/40 border border-amber-500/30 space-y-2.5">
+                    <div class="text-[11px] font-black text-brand-gold">
+                        <i class="fa-solid fa-hard-drive ml-1"></i>
+                        مساحات الإنترنت (تنزيل الداتا ورفع الشغل):
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-bold text-amber-300 mb-1">تنزيل الداتا (مساحة الخام)</label>
+                            <div class="flex gap-1.5">
+                                <input type="number" step="0.01" min="0" name="download_size_value" x-model="deliverDownloadVal" placeholder="مثال: 313 أو 1.5"
+                                       class="flex-1 px-2.5 py-1.5 bg-brand-dark border border-red-500/40 rounded-lg text-white font-bold text-xs focus:outline-none">
+                                <select name="download_size_unit" x-model="deliverDownloadUnit" class="w-24 px-1.5 py-1.5 bg-brand-dark border border-red-500/40 rounded-lg text-amber-300 font-black text-[11px]">
+                                    <option value="mb">ميجابايت</option>
+                                    <option value="gb">جيجابايت</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-sky-300 mb-1">رفع الشغل (مساحة النهائي)</label>
+                            <div class="flex gap-1.5">
+                                <input type="number" step="0.01" min="0" name="upload_size_value" x-model="deliverUploadVal" placeholder="مثال: 91 أو 0.5"
+                                       class="flex-1 px-2.5 py-1.5 bg-brand-dark border border-sky-500/40 rounded-lg text-white font-bold text-xs focus:outline-none">
+                                <select name="upload_size_unit" x-model="deliverUploadUnit" class="w-24 px-1.5 py-1.5 bg-brand-dark border border-sky-500/40 rounded-lg text-sky-300 font-black text-[11px]">
+                                    <option value="mb">ميجابايت</option>
+                                    <option value="gb">جيجابايت</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <div>
                     <label class="block text-xs font-bold text-gray-300 mb-1">ملاحظات للمراجع وصانع المحتوى (اختياري)</label>
                     <textarea name="notes" rows="3" 
@@ -343,6 +375,10 @@
         return {
             deliverModalOpen: false,
             activeTask: null,
+            deliverDownloadVal: '',
+            deliverDownloadUnit: 'mb',
+            deliverUploadVal: '',
+            deliverUploadUnit: 'mb',
             loadingId: null,
             gpsReady: false,
             gpsTesting: false,
@@ -385,8 +421,24 @@
                 );
             },
 
-            openDeliverModal(id, title, link) {
-                this.activeTask = { id: id, title: title, delivery_link: link };
+            openDeliverModal(id, title, link, isEditing = false, downloadMb = null, uploadMb = null) {
+                this.activeTask = { id: id, title: title, delivery_link: link, is_editing: isEditing };
+                if (downloadMb && parseFloat(downloadMb) > 0) {
+                    const d = parseFloat(downloadMb);
+                    this.deliverDownloadVal = d >= 1024 ? parseFloat((d / 1024).toFixed(2)) : parseFloat(d.toFixed(2));
+                    this.deliverDownloadUnit = d >= 1024 ? 'gb' : 'mb';
+                } else {
+                    this.deliverDownloadVal = '';
+                    this.deliverDownloadUnit = 'mb';
+                }
+                if (uploadMb && parseFloat(uploadMb) > 0) {
+                    const u = parseFloat(uploadMb);
+                    this.deliverUploadVal = u >= 1024 ? parseFloat((u / 1024).toFixed(2)) : parseFloat(u.toFixed(2));
+                    this.deliverUploadUnit = u >= 1024 ? 'gb' : 'mb';
+                } else {
+                    this.deliverUploadVal = '';
+                    this.deliverUploadUnit = 'mb';
+                }
                 this.deliverModalOpen = true;
             },
 

@@ -151,12 +151,12 @@
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">القسم المعين به <span class="text-red-400">*</span></label>
                         <select name="department" required class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
-                            <option value="editing">قسم المونتاج والبوست برودكشن</option>
-                            <option value="video">قسم التصوير والإنتاج</option>
-                            <option value="design">قسم تصميم الجرافيك والهويات</option>
-                            <option value="media_buyer">قسم الميديا باينج والإعلانات</option>
+                            @foreach(\App\Models\Task::getDepartments() as $dKey => $dName)
+                            <option value="{{ $dKey }}">{{ $dName }}</option>
+                            @endforeach
+                            @if(!array_key_exists('accounting', \App\Models\Task::getDepartments()))
                             <option value="accounting">قسم الحسابات والكاشير</option>
-                            <option value="management">الإدارة العامة</option>
+                            @endif
                         </select>
                     </div>
                 </div>
@@ -234,12 +234,12 @@
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">القسم المعين به <span class="text-red-400">*</span></label>
                         <select name="department" x-bind:value="selectedUser ? selectedUser.department : 'editing'" required class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
-                            <option value="editing">قسم المونتاج والبوست برودكشن</option>
-                            <option value="video">قسم التصوير والإنتاج</option>
-                            <option value="design">قسم تصميم الجرافيك والهويات</option>
-                            <option value="media_buyer">قسم الميديا باينج والإعلانات</option>
+                            @foreach(\App\Models\Task::getDepartments() as $dKey => $dName)
+                            <option value="{{ $dKey }}">{{ $dName }}</option>
+                            @endforeach
+                            @if(!array_key_exists('accounting', \App\Models\Task::getDepartments()))
                             <option value="accounting">قسم الحسابات والكاشير</option>
-                            <option value="management">الإدارة العامة</option>
+                            @endif
                         </select>
                     </div>
                 </div>
