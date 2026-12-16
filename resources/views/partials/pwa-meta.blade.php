@@ -8,14 +8,16 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="بريق Pariq">
-<link rel="apple-touch-icon" href="{{ asset('images/icon-192.png') }}">
-<link rel="apple-touch-icon" sizes="152x152" href="{{ asset('images/icon-152.png') }}">
-<link rel="apple-touch-icon" sizes="192x192" href="{{ asset('images/icon-192.png') }}">
+<link rel="apple-touch-icon" href="{{ asset('images/icon-192.png') }}?v=2">
+<link rel="apple-touch-icon" sizes="152x152" href="{{ asset('images/icon-152.png') }}?v=2">
+<link rel="apple-touch-icon" sizes="192x192" href="{{ asset('images/icon-192.png') }}?v=2">
 
-<!-- Standard Icons -->
-<link rel="icon" type="image/png" sizes="72x72" href="{{ asset('images/icon-72.png') }}">
-<link rel="icon" type="image/png" sizes="192x192" href="{{ asset('images/icon-192.png') }}">
-<link rel="icon" type="image/png" sizes="512x512" href="{{ asset('images/icon-512.png') }}">
+<!-- Standard Icons & Browser Tab Favicon -->
+<link rel="shortcut icon" href="{{ asset('favicon.ico') }}?v=2" type="image/x-icon">
+<link rel="icon" type="image/png" sizes="32x32" href="{{ asset('images/favicon-32.png') }}?v=2">
+<link rel="icon" type="image/png" sizes="72x72" href="{{ asset('images/icon-72.png') }}?v=2">
+<link rel="icon" type="image/png" sizes="192x192" href="{{ asset('images/icon-192.png') }}?v=2">
+<link rel="icon" type="image/png" sizes="512x512" href="{{ asset('images/icon-512.png') }}?v=2">
 
 <!-- Early PWA Registration & Prompt Capture in HEAD -->
 <script>
