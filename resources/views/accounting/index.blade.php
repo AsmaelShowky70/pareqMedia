@@ -15,8 +15,19 @@
     manageAccountingModal: false,
     txnType: 'expense',
     selectedTxn: null,
+    editTxn: { id: '', type: 'expense', amount: '', date: '', treasury_id: '', category_id: '', payment_method: 'instapay', description: '' },
     openEditTxn(txn) {
         this.selectedTxn = txn;
+        this.editTxn = {
+            id: txn.id,
+            type: txn.type || 'expense',
+            amount: txn.amount || '',
+            date: txn.transaction_date ? String(txn.transaction_date).substring(0, 10) : '',
+            treasury_id: txn.treasury_account_id ? String(txn.treasury_account_id) : '',
+            category_id: txn.accounting_category_id ? String(txn.accounting_category_id) : '',
+            payment_method: txn.payment_method || 'instapay',
+            description: txn.description || ''
+        };
         this.editTxnModal = true;
     }
 }">
@@ -580,12 +591,10 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">طريقة الدفع</label>
-                        <select name="payment_method" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white focus:outline-none focus:border-brand-gold">
-                            <option value="instapay">انستاباي (InstaPay)</option>
-                            <option value="vodafone_cash">فودافون كاش</option>
-                            <option value="bank_transfer">تحويل بنكي</option>
-                            <option value="cash">نقداً (كاش)</option>
-                            <option value="credit_card">بطاقة ائتمان</option>
+                        <select name="payment_method" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white font-bold focus:outline-none focus:border-brand-gold">
+                            @foreach($paymentMethods as $pmKey => $pmLabel)
+                            <option value="{{ $pmKey }}">{{ $pmLabel }}</option>
+                            @endforeach
                         </select>
                     </div>
                     <div>
@@ -696,33 +705,33 @@
                 <button @click="editTxnModal = false" type="button" class="text-gray-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
-            <form :action="'/accounting/transactions/' + (selectedTxn ? selectedTxn.id : '')" method="POST" class="space-y-3 text-xs">
+            <form :action="'/accounting/transactions/' + editTxn.id" method="POST" class="space-y-3 text-xs">
                 @csrf
                 @method('PUT')
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">النوع</label>
-                        <select name="type" :value="selectedTxn ? selectedTxn.type : 'expense'" required class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white font-bold">
-                            <option value="revenue" :selected="selectedTxn && selectedTxn.type === 'revenue'">إيراد مقبوض (+)</option>
-                            <option value="expense" :selected="selectedTxn && selectedTxn.type === 'expense'">مصروف مسدد (-)</option>
-                            <option value="transfer" :selected="selectedTxn && selectedTxn.type === 'transfer'">تحويل (⇄)</option>
+                        <select name="type" x-model="editTxn.type" required class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white font-bold">
+                            <option value="revenue">إيراد مقبوض (+)</option>
+                            <option value="expense">مصروف مسدد (-)</option>
+                            <option value="transfer">تحويل (⇄)</option>
                         </select>
                     </div>
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">المبلغ (ج.م)</label>
-                        <input type="number" step="0.01" name="amount" required :value="selectedTxn ? selectedTxn.amount : ''" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white font-bold">
+                        <input type="number" step="0.01" name="amount" required x-model="editTxn.amount" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white font-bold">
                     </div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">تاريخ المعاملة</label>
-                        <input type="date" name="transaction_date" required :value="selectedTxn && selectedTxn.transaction_date ? selectedTxn.transaction_date.substring(0,10) : ''" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white font-bold">
+                        <input type="date" name="transaction_date" required x-model="editTxn.date" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white font-bold">
                     </div>
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">الخزينة</label>
-                        <select name="treasury_account_id" required class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white font-bold">
+                        <select name="treasury_account_id" x-model="editTxn.treasury_id" required class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white font-bold">
                             @foreach($treasuries as $trItem)
-                            <option value="{{ $trItem->id }}" :selected="selectedTxn && selectedTxn.treasury_account_id == {{ $trItem->id }}">{{ $trItem->name }}</option>
+                            <option value="{{ $trItem->id }}">{{ $trItem->name }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -730,25 +739,25 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">البند المحاسبي</label>
-                        <select name="accounting_category_id" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white font-bold">
+                        <select name="accounting_category_id" x-model="editTxn.category_id" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white font-bold">
                             <option value="">بدون تصنيف</option>
                             @foreach($categories as $cat)
-                            <option value="{{ $cat->id }}" :selected="selectedTxn && selectedTxn.accounting_category_id == {{ $cat->id }}">{{ $cat->name }}</option>
+                            <option value="{{ $cat->id }}">{{ $cat->name }}</option>
                             @endforeach
                         </select>
                     </div>
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">طريقة الدفع</label>
-                        <select name="payment_method" required class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white font-bold">
+                        <select name="payment_method" x-model="editTxn.payment_method" required class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white font-bold">
                             @foreach($paymentMethods as $pmKey => $pmLabel)
-                            <option value="{{ $pmKey }}" :selected="selectedTxn && selectedTxn.payment_method === '{{ $pmKey }}'">{{ $pmLabel }}</option>
+                            <option value="{{ $pmKey }}">{{ $pmLabel }}</option>
                             @endforeach
                         </select>
                     </div>
                 </div>
                 <div>
                     <label class="block font-bold text-gray-300 mb-1">البيان والوصف</label>
-                    <textarea name="description" rows="2" required :value="selectedTxn ? selectedTxn.description : ''" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white font-bold"></textarea>
+                    <textarea name="description" rows="2" required x-model="editTxn.description" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white font-bold"></textarea>
                 </div>
                 <div class="flex items-center justify-end gap-2 pt-3 border-t border-brand-border">
                     <button @click="editTxnModal = false" type="button" class="px-4 py-2 rounded-xl text-gray-300 hover:bg-brand-hover font-bold">إلغاء</button>

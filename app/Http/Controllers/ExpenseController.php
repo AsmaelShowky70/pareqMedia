@@ -11,6 +11,10 @@ class ExpenseController extends Controller
 {
     public function index()
     {
+        if (Auth::user()->isEmployee()) {
+            abort(403, 'غير مصرح للموظفين بالدخول لسجل المصروفات.');
+        }
+
         $expenses = Expense::with(['project', 'creator'])
             ->latest('spent_at')
             ->paginate(15);
@@ -32,6 +36,10 @@ class ExpenseController extends Controller
 
     public function store(Request $request)
     {
+        if (Auth::user()->isEmployee()) {
+            abort(403, 'غير مصرح للموظفين بتسجيل مصروفات.');
+        }
+
         $validated = $request->validate([
             'title' => 'required|string|max:255',
             'category' => 'required|string',

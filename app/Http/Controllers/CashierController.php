@@ -18,6 +18,10 @@ class CashierController extends Controller
 {
     public function index()
     {
+        if (Auth::user()->isEmployee()) {
+            abort(403, 'غير مصرح للموظفين بالدخول إلى الكاشير.');
+        }
+
         $today = Carbon::today();
 
         // Today's cashier statistics
@@ -68,6 +72,9 @@ class CashierController extends Controller
 
     public function store(Request $request)
     {
+        if (Auth::user()->isEmployee()) {
+            abort(403, 'غير مصرح للموظفين بتسجيل مدفوعات.');
+        }
         $validated = $request->validate([
             'client_id' => 'required|exists:clients,id',
             'amount' => 'required|numeric|min:1',

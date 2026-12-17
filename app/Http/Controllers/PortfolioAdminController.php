@@ -16,6 +16,10 @@ class PortfolioAdminController extends Controller
 {
     public function index()
     {
+        if (\Illuminate\Support\Facades\Auth::user()?->isEmployee()) {
+            abort(403, 'غير مصرح للموظفين بالدخول إلى إدارة محتوى الموقع.');
+        }
+
         \App\Support\DatabaseSchemaAligner::align();
 
         $services = Service::orderBy('sort_order')->latest()->get();
