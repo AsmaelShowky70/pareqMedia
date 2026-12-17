@@ -215,6 +215,7 @@
                 @endforeach
             </select>
 
+            @if(!Auth::user()->isEmployee())
             <!-- Department Filter (Dynamic) -->
             <select name="department" onchange="this.form.submit()"
                     class="bg-brand-purple border border-brand-border rounded-xl text-xs font-bold text-white py-2 px-3 focus:outline-none focus:border-brand-gold">
@@ -223,6 +224,7 @@
                 <option value="{{ $deptKey }}" {{ request('department') == $deptKey ? 'selected' : '' }}>{{ $deptName }}</option>
                 @endforeach
             </select>
+            @endif
 
             @if(request()->anyFilled(['search', 'assigned_to', 'status', 'department']))
             <a href="{{ route('tasks.index', ['view' => $viewMode, 'year' => $selectedYear, 'month' => $selectedMonth]) }}" class="text-xs font-bold text-amber-300 hover:text-white px-2 py-1">

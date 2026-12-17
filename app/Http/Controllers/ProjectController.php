@@ -6,46 +6,99 @@ use App\Models\Client;
 use App\Models\PlatformNotification;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\DynamicOptions;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 class ProjectController extends Controller
 {
     public function index(Request $request)
     {
         $user = Auth::user();
+        if ($user->isEmployee()) {
+            abort(403, 'غير مصرح للموظفين بالاطلاع على مشاريع الأقسام الأخرى.');
+        }
+
+        $selectedYear = (int) $request->get('year', Carbon::now()->year);
+        $rawMonth = $request->get('month', 'all');
+        $selectedMonth = ($rawMonth === 'all') ? 'all' : max(1, min(12, (int) $rawMonth));
 
         // Strict isolation: Content Creators only see their own projects, Admins see all
-        $query = Project::accessibleBy($user)
+        $baseQuery = Project::accessibleBy($user)
             ->with(['client', 'contentCreator'])
             ->withCount(['tasks']);
 
         if ($request->filled('content_creator_id') && $user->isAdmin()) {
-            $query->where('content_creator_id', $request->content_creator_id);
+            $baseQuery->where('content_creator_id', $request->content_creator_id);
         }
 
         if ($request->filled('status')) {
-            $query->where('status', $request->status);
+            $baseQuery->where('status', $request->status);
+        }
+
+        if ($request->filled('category')) {
+            $baseQuery->where('category', $request->category);
         }
 
         if ($request->filled('client_id')) {
-            $query->where('client_id', $request->client_id);
+            $baseQuery->where('client_id', $request->client_id);
         }
 
-        $projects = $query->latest()->paginate(15);
+        // Compute 12-month counts for selectedYear
+        $monthCounts = array_fill(1, 12, 0);
+        $yearProjects = (clone $baseQuery)
+            ->whereRaw('YEAR(COALESCE(deadline, start_date, created_at)) = ?', [$selectedYear])
+            ->get(['id', 'deadline', 'start_date', 'created_at']);
+        foreach ($yearProjects as $yp) {
+            $ref = $yp->deadline ?? $yp->start_date ?? $yp->created_at;
+            if ($ref) {
+                $mn = (int) Carbon::parse($ref)->month;
+                if (isset($monthCounts[$mn])) {
+                    $monthCounts[$mn]++;
+                }
+            }
+        }
+        $yearTotalCount = $yearProjects->count();
+        $availableYears = range(Carbon::now()->year - 1, Carbon::now()->year + 2);
+
+        $query = clone $baseQuery;
+        if ($selectedMonth !== 'all') {
+            $query->whereRaw('YEAR(COALESCE(deadline, start_date, created_at)) = ?', [$selectedYear])
+                ->whereRaw('MONTH(COALESCE(deadline, start_date, created_at)) = ?', [(int) $selectedMonth]);
+        }
+
+        $projects = $query->latest()->paginate(15)->withQueryString();
 
         $clients = Client::orderBy('name')->get();
         $contentCreators = User::whereIn('role', [User::ROLE_CONTENT_CREATOR, User::ROLE_MANAGER])
             ->where('is_active', true)
             ->get();
+        $projectStatuses = DynamicOptions::get('project_statuses');
+        $projectCategories = DynamicOptions::get('project_categories');
 
-        return view('projects.index', compact('projects', 'clients', 'contentCreators', 'user'));
+        return view('projects.index', compact(
+            'projects',
+            'clients',
+            'contentCreators',
+            'selectedYear',
+            'selectedMonth',
+            'monthCounts',
+            'yearTotalCount',
+            'availableYears',
+            'projectStatuses',
+            'projectCategories',
+            'user'
+        ));
     }
 
     public function show(Project $project)
     {
         $user = Auth::user();
+        if ($user->isEmployee()) {
+            abort(403, 'غير مصرح للموظفين بالاطلاع على تفاصيل المشاريع.');
+        }
 
         // Strict isolation authorization
         if ($user->isContentCreator() && $project->content_creator_id !== $user->id) {
@@ -71,7 +124,7 @@ class ProjectController extends Controller
             'total_budget' => 'required|numeric|min:0',
             'start_date' => 'nullable|date',
             'deadline' => 'nullable|date',
-            'status' => 'required|in:planning,in_progress,review,completed,cancelled',
+            'status' => ['required', 'string', Rule::in(array_keys(DynamicOptions::get('project_statuses')))],
             'description' => 'nullable|string',
         ]);
 
@@ -125,7 +178,7 @@ class ProjectController extends Controller
             'total_budget' => 'required|numeric|min:0',
             'start_date' => 'nullable|date',
             'deadline' => 'nullable|date',
-            'status' => 'required|in:planning,in_progress,review,delivered,completed,cancelled',
+            'status' => ['required', 'string', Rule::in(array_keys(DynamicOptions::get('project_statuses')))],
             'description' => 'nullable|string',
         ]);
 

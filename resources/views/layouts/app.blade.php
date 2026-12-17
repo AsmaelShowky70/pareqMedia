@@ -172,13 +172,15 @@
                         <span>{{ Auth::user()->isEmployee() ? 'المهام المسندة لي' : 'المهام وسير العمل' }}</span>
                     </div>
                     @php
-                        $pendingTasksCount = Auth::user()->isEmployee() 
-                            ? \App\Models\Task::where('assigned_to', Auth::id())->whereIn('status', ['not_started', 'in_progress'])->count()
+                        $pendingTasksCount = Auth::user()->isEmployee()
+                            ? \App\Models\Task::where('assigned_to', Auth::id())
+                                ->when(! empty(Auth::user()->department), fn ($q) => $q->where('department', Auth::user()->department))
+                                ->whereIn('status', ['not_started', 'in_progress'])->count()
                             : (Auth::user()->isContentCreator()
-                                ? \App\Models\Task::where(function($q) {
-                                    $q->whereHas('project', function($pq) { $pq->where('content_creator_id', Auth::id()); })
-                                      ->orWhere('created_by', Auth::id());
-                                  })->whereIn('status', ['not_started', 'in_progress'])->count()
+                                ? \App\Models\Task::where(function ($q) {
+                                    $q->where('assigned_to', Auth::id())
+                                        ->orWhere('created_by', Auth::id());
+                                })->whereIn('status', ['not_started', 'in_progress'])->count()
                                 : \App\Models\Task::whereIn('status', ['not_started', 'in_progress'])->count());
                     @endphp
                     @if($pendingTasksCount > 0)

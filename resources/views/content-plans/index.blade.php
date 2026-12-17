@@ -44,6 +44,13 @@
                 </a>
             </div>
 
+            <!-- Manage Options Button -->
+            <button @click="optionsModalOpen = true" type="button"
+                    class="px-3.5 py-2.5 rounded-xl bg-brand-purple hover:bg-brand-hover border border-brand-gold/40 text-brand-gold font-black text-xs transition flex items-center gap-1.5 shadow">
+                <i class="fa-solid fa-sliders"></i>
+                <span>إدارة الحالات والأنواع</span>
+            </button>
+
             <!-- Add Post Button -->
             <button @click="openCreateModal()" 
                     class="px-4 py-2.5 rounded-xl bg-gradient-to-l from-brand-amber to-brand-yellow text-brand-dark font-bold text-sm shadow hover:opacity-90 transition-all flex items-center gap-2">
@@ -53,45 +60,28 @@
         </div>
     </div>
 
-    <!-- Month Navigation Bar -->
+    <!-- 12-MONTH BAR (تقسيم خطة النشر على 12 شهراً) -->
+    @include('partials.month-bar', [
+        'routeName' => 'content-plans.index',
+        'selectedYear' => $year,
+        'selectedMonth' => $month,
+        'monthCounts' => $monthCounts,
+        'yearTotalCount' => $yearTotalCount,
+        'availableYears' => $availableYears,
+        'barTitle' => 'الأرشيف الشهري لجدول وخطة النشر (12 شهراً)',
+        'barSubtitle' => 'اختر الشهر أو السنة كاملة لمتابعة جدول النشر لكل عميل',
+    ])
+
+    <!-- Filter Controls Bar -->
     <div class="bg-brand-card/90 p-4 rounded-2xl border border-brand-border flex flex-col md:flex-row items-center justify-between gap-4 shadow-sm">
-        <div class="flex items-center gap-3">
-            <a href="{{ request()->fullUrlWithQuery(['year' => $prevMonth->year, 'month' => $prevMonth->month]) }}" 
-               class="px-3 py-2 rounded-xl bg-brand-dark hover:bg-brand-hover border border-brand-border text-gray-300 hover:text-white text-xs font-bold flex items-center gap-1.5 transition">
-                <i class="fa-solid fa-chevron-right text-[10px]"></i>
-                <span>{{ $prevMonth->translatedFormat('F Y') }}</span>
-            </a>
-
-            <div class="px-5 py-1.5 rounded-xl bg-gradient-to-r from-brand-amber/15 via-brand-yellow/10 to-brand-amber/15 border border-brand-yellow/30 text-center">
-                <div class="text-xs text-brand-gold/80 font-medium">خطة شهر</div>
-                <div class="text-lg font-black text-white tracking-wide">
-                    {{ $selectedDate->translatedFormat('F Y') }}
-                </div>
-            </div>
-
-            <a href="{{ request()->fullUrlWithQuery(['year' => $nextMonth->year, 'month' => $nextMonth->month]) }}" 
-               class="px-3 py-2 rounded-xl bg-brand-dark hover:bg-brand-hover border border-brand-border text-gray-300 hover:text-white text-xs font-bold flex items-center gap-1.5 transition">
-                <span>{{ $nextMonth->translatedFormat('F Y') }}</span>
-                <i class="fa-solid fa-chevron-left text-[10px]"></i>
-            </a>
-
-            @if($year != now()->year || $month != now()->month)
-            <a href="{{ request()->fullUrlWithQuery(['year' => now()->year, 'month' => now()->month]) }}" 
-               class="px-3 py-1.5 rounded-lg bg-brand-yellow/10 hover:bg-brand-yellow/20 text-brand-gold text-xs font-bold border border-brand-yellow/30 transition">
-                العودة للشهر الحالي
-            </a>
-            @endif
-        </div>
-
-        <!-- Filter Controls -->
-        <form method="GET" action="{{ route('content-plans.index') }}" class="flex flex-wrap items-center gap-2">
+        <form method="GET" action="{{ route('content-plans.index') }}" class="flex flex-wrap items-center gap-2 w-full">
             <input type="hidden" name="year" value="{{ $year }}">
             <input type="hidden" name="month" value="{{ $month }}">
             <input type="hidden" name="view" value="{{ $view }}">
 
             <!-- Client Filter -->
-            <select name="client_id" onchange="this.form.submit()" 
-                    class="bg-brand-dark border border-brand-border rounded-xl px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-brand-yellow">
+            <select name="client_id" onchange="this.form.submit()"
+                    class="bg-brand-dark border border-brand-border rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-brand-yellow">
                 <option value="">جميع العملاء</option>
                 @foreach($clients as $c)
                     <option value="{{ $c->id }}" {{ $clientId == $c->id ? 'selected' : '' }}>
@@ -102,8 +92,8 @@
 
             <!-- Content Creator Filter (for GM) -->
             @if(Auth::user()->isAdmin())
-            <select name="creator_id" onchange="this.form.submit()" 
-                    class="bg-brand-dark border border-brand-border rounded-xl px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-brand-yellow">
+            <select name="creator_id" onchange="this.form.submit()"
+                    class="bg-brand-dark border border-brand-border rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-brand-yellow">
                 <option value="">جميع صناع المحتوى</option>
                 @foreach($creators as $cr)
                     <option value="{{ $cr->id }}" {{ $creatorId == $cr->id ? 'selected' : '' }}>
@@ -113,35 +103,31 @@
             </select>
             @endif
 
-            <!-- Content Type Filter -->
-            <select name="type" onchange="this.form.submit()" 
-                    class="bg-brand-dark border border-brand-border rounded-xl px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-brand-yellow">
+            <!-- Content Type Filter (Dynamic) -->
+            <select name="type" onchange="this.form.submit()"
+                    class="bg-brand-dark border border-brand-border rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-brand-yellow">
                 <option value="">جميع أنواع المحتوى</option>
-                <option value="reel" {{ $type === 'reel' ? 'selected' : '' }}>🎬 ريل (Reel)</option>
-                <option value="carousel" {{ $type === 'carousel' ? 'selected' : '' }}>📑 كاروسيل (Carousel)</option>
-                <option value="post" {{ $type === 'post' ? 'selected' : '' }}>🖼️ بوست تصميم (Post)</option>
-                <option value="story" {{ $type === 'story' ? 'selected' : '' }}>⭕ ستوري (Story)</option>
-                <option value="video" {{ $type === 'video' ? 'selected' : '' }}>📹 فيديو (Video)</option>
-                <option value="tiktok" {{ $type === 'tiktok' ? 'selected' : '' }}>🎵 تيك توك (TikTok)</option>
+                @foreach($contentTypes as $ctKey => $ctLabel)
+                    <option value="{{ $ctKey }}" {{ $type === $ctKey ? 'selected' : '' }}>{{ $ctLabel }}</option>
+                @endforeach
             </select>
 
-            <!-- Status Filter -->
-            <select name="status" onchange="this.form.submit()" 
-                    class="bg-brand-dark border border-brand-border rounded-xl px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-brand-yellow">
+            <!-- Status Filter (Dynamic) -->
+            <select name="status" onchange="this.form.submit()"
+                    class="bg-brand-dark border border-brand-border rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-brand-yellow">
                 <option value="">جميع الحالات</option>
                 <option value="today" {{ $status === 'today' ? 'selected' : '' }}>📣 مقرر نشره اليوم</option>
-                <option value="scheduled" {{ $status === 'scheduled' ? 'selected' : '' }}>⏳ مجدول للنشر</option>
-                <option value="published" {{ $status === 'published' ? 'selected' : '' }}>✅ تم النشر</option>
                 <option value="overdue" {{ $status === 'overdue' ? 'selected' : '' }}>🚨 متأخر عن النشر</option>
-                <option value="postponed" {{ $status === 'postponed' ? 'selected' : '' }}>⏸️ مؤجل</option>
-                <option value="cancelled" {{ $status === 'cancelled' ? 'selected' : '' }}>❌ ملغي</option>
+                @foreach($contentStatuses as $csKey => $csLabel)
+                    <option value="{{ $csKey }}" {{ $status === $csKey ? 'selected' : '' }}>{{ $csLabel }}</option>
+                @endforeach
             </select>
 
             <!-- Reset Filter -->
             @if($clientId || $creatorId || $type || $status || $search)
-            <a href="{{ route('content-plans.index', ['year' => $year, 'month' => $month, 'view' => $view]) }}" 
-               class="p-2 text-gray-400 hover:text-rose-400 transition" title="إعادة تعيين الفلاتر">
-                <i class="fa-solid fa-rotate-left text-sm"></i>
+            <a href="{{ route('content-plans.index', ['year' => $year, 'month' => $month, 'view' => $view]) }}"
+               class="p-2 text-gray-300 hover:text-rose-400 transition font-bold text-xs" title="إعادة تعيين الفلاتر">
+                <i class="fa-solid fa-rotate-left ml-1"></i>إعادة ضبط
             </a>
             @endif
         </form>
@@ -700,13 +686,9 @@
                         <label class="block text-xs font-bold text-gray-300 mb-1.5">نوع المحتوى <span class="text-rose-400">*</span></label>
                         <select name="content_type" x-model="form.content_type" required 
                                 class="w-full bg-brand-dark border border-brand-border rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-brand-yellow">
-                            <option value="reel">🎬 ريل (Reel)</option>
-                            <option value="carousel">📑 كاروسيل (Carousel)</option>
-                            <option value="post">🖼️ بوست تصميم (Single Post)</option>
-                            <option value="story">⭕ ستوري (Story)</option>
-                            <option value="video">📹 فيديو طويل (Video)</option>
-                            <option value="tiktok">🎵 تيك توك (TikTok)</option>
-                            <option value="other">📄 محتوى متنوع</option>
+                            @foreach($contentTypes as $ctKey => $ctLabel)
+                            <option value="{{ $ctKey }}">{{ $ctLabel }}</option>
+                            @endforeach
                         </select>
                     </div>
 
@@ -795,10 +777,9 @@
                         <label class="block text-xs font-bold text-gray-300 mb-1.5">حالة النشر المجدولة <span class="text-rose-400">*</span></label>
                         <select name="publishing_status" x-model="form.publishing_status" required 
                                 class="w-full bg-brand-dark border border-brand-border rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-brand-yellow">
-                            <option value="scheduled">⏳ مجدول للنشر</option>
-                            <option value="published">✅ تم النشر على المنصات</option>
-                            <option value="postponed">⏸️ مؤجل</option>
-                            <option value="cancelled">❌ ملغي</option>
+                            @foreach($contentStatuses as $csKey => $csLabel)
+                            <option value="{{ $csKey }}">{{ $csLabel }}</option>
+                            @endforeach
                         </select>
                     </div>
                 </div>
@@ -826,6 +807,15 @@
         </div>
     </div>
 
+    @include('partials.options-modal', [
+        'modalVar' => 'optionsModalOpen',
+        'modalTitle' => 'إدارة حالات النشر وأنواع المحتوى (إضافة / تعديل / حذف)',
+        'groups' => [
+            ['key' => 'content_statuses', 'title' => 'حالات النشر', 'icon' => 'fa-solid fa-tags', 'placeholder' => 'مثال: بانتظار موافقة العميل'],
+            ['key' => 'content_types', 'title' => 'أنواع المحتوى', 'icon' => 'fa-solid fa-clapperboard', 'placeholder' => 'مثال: بودكاست / شورتس'],
+        ],
+    ])
+
 </div>
 
 @push('scripts')
@@ -833,6 +823,7 @@
 function contentCalendarApp() {
     return {
         modalOpen: false,
+        optionsModalOpen: false,
         isEditMode: false,
         form: {
             id: null,

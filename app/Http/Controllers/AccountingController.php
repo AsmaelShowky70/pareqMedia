@@ -4,11 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Models\AccountingCategory;
 use App\Models\Client;
+use App\Models\EmployeePayroll;
 use App\Models\FinancialTransaction;
 use App\Models\PlatformNotification;
 use App\Models\Project;
+use App\Models\Task;
 use App\Models\TreasuryAccount;
 use App\Models\User;
+use App\Support\DatabaseSchemaAligner;
+use App\Support\DynamicOptions;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -23,20 +27,50 @@ class AccountingController extends Controller
             abort(403, 'غير مصرح للموظفين بالدخول للنظام المحاسبي.');
         }
 
+        DatabaseSchemaAligner::alignPayrolls();
+        DatabaseSchemaAligner::alignSiteSettings();
+
+        // 12-Month Bar State
+        $selectedYear = (int) $request->get('year', Carbon::now()->year);
+        $rawMonth = $request->get('month', (string) Carbon::now()->month);
+        $selectedMonth = ($rawMonth === 'all') ? 'all' : max(1, min(12, (int) $rawMonth));
+        $payrollMonth = ($selectedMonth === 'all') ? Carbon::now()->month : (int) $selectedMonth;
+        $availableYears = range(Carbon::now()->year - 1, Carbon::now()->year + 2);
+        $arabicMonths = Task::getArabicMonths();
+
         // Treasuries
         $treasuries = TreasuryAccount::where('is_active', true)->get();
         $totalTreasuryBalance = $treasuries->sum('balance');
 
-        // Categories
+        // Categories & Payment Methods
         $categories = AccountingCategory::orderBy('type')->orderBy('name')->get();
+        $paymentMethods = DynamicOptions::get('payment_methods');
 
-        // Projects & Clients for filters
+        // Projects, Clients & Employees
         $projects = Project::orderBy('title')->get();
         $clients = Client::orderBy('name')->get();
-        $employees = User::where('is_active', true)->get();
+        $employees = User::where('is_active', true)->orderBy('name')->get();
 
-        // Transactions Query with Filters
-        $query = FinancialTransaction::with(['treasuryAccount', 'category', 'client', 'project', 'user', 'creator']);
+        // Monthly Transaction Counts for the 12-Month Bar
+        $monthCounts = array_fill(1, 12, 0);
+        $yearTxnsForCount = FinancialTransaction::whereYear('transaction_date', $selectedYear)->get(['id', 'transaction_date']);
+        foreach ($yearTxnsForCount as $yt) {
+            if ($yt->transaction_date) {
+                $mn = (int) Carbon::parse($yt->transaction_date)->month;
+                if (isset($monthCounts[$mn])) {
+                    $monthCounts[$mn]++;
+                }
+            }
+        }
+        $yearTotalCount = $yearTxnsForCount->count();
+
+        // Transactions Query with Month & Filters
+        $query = FinancialTransaction::with(['treasuryAccount', 'category', 'client', 'project', 'user', 'creator'])
+            ->whereYear('transaction_date', $selectedYear);
+
+        if ($selectedMonth !== 'all') {
+            $query->whereMonth('transaction_date', (int) $selectedMonth);
+        }
 
         if ($request->filled('type')) {
             $query->where('type', $request->type);
@@ -66,25 +100,58 @@ class AccountingController extends Controller
             $query->whereDate('transaction_date', '<=', $request->to_date);
         }
 
-        $transactions = $query->orderBy('transaction_date', 'desc')->orderBy('id', 'desc')->paginate(15);
+        $transactions = $query->orderBy('transaction_date', 'desc')->orderBy('id', 'desc')->paginate(20)->withQueryString();
 
-        // Overall Totals
+        // Overall Totals (Year / Selected Period)
         $totalRevenues = FinancialTransaction::where('type', 'revenue')->sum('amount');
         $totalExpenses = FinancialTransaction::where('type', 'expense')->sum('amount');
         $netIncome = $totalRevenues - $totalExpenses;
 
-        // Current Month Stats
-        $thisMonth = Carbon::now()->month;
-        $thisYear = Carbon::now()->year;
-        $monthRevenues = FinancialTransaction::where('type', 'revenue')
-            ->whereYear('transaction_date', $thisYear)
-            ->whereMonth('transaction_date', $thisMonth)
-            ->sum('amount');
-        $monthExpenses = FinancialTransaction::where('type', 'expense')
-            ->whereYear('transaction_date', $thisYear)
-            ->whereMonth('transaction_date', $thisMonth)
-            ->sum('amount');
+        // Selected Month (or Selected Year) Stats
+        $periodRevQuery = FinancialTransaction::where('type', 'revenue')->whereYear('transaction_date', $selectedYear);
+        $periodExpQuery = FinancialTransaction::where('type', 'expense')->whereYear('transaction_date', $selectedYear);
+        if ($selectedMonth !== 'all') {
+            $periodRevQuery->whereMonth('transaction_date', (int) $selectedMonth);
+            $periodExpQuery->whereMonth('transaction_date', (int) $selectedMonth);
+        }
+        $monthRevenues = (float) $periodRevQuery->sum('amount');
+        $monthExpenses = (float) $periodExpQuery->sum('amount');
         $monthNet = $monthRevenues - $monthExpenses;
+
+        // =====================================================================
+        // MONTHLY & ANNUAL PAYROLLS (الرواتب الشهرية للموظفين والمونتيرين + إجمالي السنة)
+        // =====================================================================
+        $monthlyPayrolls = EmployeePayroll::where('year', $selectedYear)
+            ->where('month', $payrollMonth)
+            ->get()
+            ->keyBy('user_id');
+
+        $monthPayrollSummary = [
+            'base' => (float) $monthlyPayrolls->sum('base_salary'),
+            'bonuses' => (float) $monthlyPayrolls->sum('bonuses'),
+            'deductions' => (float) $monthlyPayrolls->sum('deductions'),
+            'net' => (float) $monthlyPayrolls->sum('net_salary'),
+        ];
+
+        $yearPayrolls = EmployeePayroll::where('year', $selectedYear)->get();
+        $annualPayrollsByUser = [];
+        foreach ($employees as $emp) {
+            $empRows = $yearPayrolls->where('user_id', $emp->id);
+            $annualPayrollsByUser[$emp->id] = [
+                'months_count' => $empRows->count(),
+                'worked_days' => (int) $empRows->sum('worked_days'),
+                'base' => (float) $empRows->sum('base_salary'),
+                'bonuses' => (float) $empRows->sum('bonuses'),
+                'deductions' => (float) $empRows->sum('deductions'),
+                'net' => (float) $empRows->sum('net_salary'),
+            ];
+        }
+        $annualGrandTotals = [
+            'base' => (float) $yearPayrolls->sum('base_salary'),
+            'bonuses' => (float) $yearPayrolls->sum('bonuses'),
+            'deductions' => (float) $yearPayrolls->sum('deductions'),
+            'net' => (float) $yearPayrolls->sum('net_salary'),
+        ];
 
         // Project Profitability Breakdown
         $projectProfitability = Project::with(['payments', 'expenses'])
@@ -96,6 +163,7 @@ class AccountingController extends Controller
             'treasuries',
             'totalTreasuryBalance',
             'categories',
+            'paymentMethods',
             'projects',
             'clients',
             'employees',
@@ -106,7 +174,18 @@ class AccountingController extends Controller
             'monthRevenues',
             'monthExpenses',
             'monthNet',
-            'projectProfitability'
+            'projectProfitability',
+            'selectedYear',
+            'selectedMonth',
+            'payrollMonth',
+            'availableYears',
+            'arabicMonths',
+            'monthCounts',
+            'yearTotalCount',
+            'monthlyPayrolls',
+            'monthPayrollSummary',
+            'annualPayrollsByUser',
+            'annualGrandTotals'
         ));
     }
 
@@ -211,6 +290,181 @@ class AccountingController extends Controller
         AccountingCategory::create($validated);
 
         return back()->with('success', 'تمت إضافة البند المحاسبي بنجاح.');
+    }
+
+    public function updateTransaction(Request $request, FinancialTransaction $transaction)
+    {
+        if (Auth::user()->isEmployee()) {
+            abort(403);
+        }
+
+        $validated = $request->validate([
+            'type' => 'required|in:revenue,expense,transfer',
+            'amount' => 'required|numeric|min:0.5',
+            'treasury_account_id' => 'required|exists:treasury_accounts,id',
+            'accounting_category_id' => 'nullable|exists:accounting_categories,id',
+            'payment_method' => 'required|string|max:100',
+            'transaction_date' => 'required|date',
+            'description' => 'required|string|max:500',
+            'reference_number' => 'nullable|string|max:100',
+        ]);
+
+        DB::transaction(function () use ($transaction, $validated) {
+            // Reverse old balance effect
+            $oldTreasury = TreasuryAccount::find($transaction->treasury_account_id);
+            if ($oldTreasury) {
+                if ($transaction->type === 'revenue') {
+                    $oldTreasury->decrement('balance', $transaction->amount);
+                } elseif ($transaction->type === 'expense') {
+                    $oldTreasury->increment('balance', $transaction->amount);
+                }
+            }
+
+            // Apply new balance effect
+            $newTreasury = TreasuryAccount::findOrFail($validated['treasury_account_id']);
+            if ($validated['type'] === 'revenue') {
+                $newTreasury->increment('balance', $validated['amount']);
+            } elseif ($validated['type'] === 'expense') {
+                $newTreasury->decrement('balance', $validated['amount']);
+            }
+
+            $transaction->update($validated);
+        });
+
+        return back()->with('success', 'تم تعديل القيد المحاسبي وتحديث رصيد الخزينة بدقة.');
+    }
+
+    public function destroyTransaction(FinancialTransaction $transaction)
+    {
+        if (Auth::user()->isEmployee()) {
+            abort(403);
+        }
+
+        DB::transaction(function () use ($transaction) {
+            $treasury = TreasuryAccount::find($transaction->treasury_account_id);
+            if ($treasury) {
+                if ($transaction->type === 'revenue') {
+                    $treasury->decrement('balance', $transaction->amount);
+                } elseif ($transaction->type === 'expense') {
+                    $treasury->increment('balance', $transaction->amount);
+                }
+            }
+            $transaction->delete();
+        });
+
+        return back()->with('success', 'تم حذف القيد المحاسبي وعكس أثره على رصيد الخزينة بنجاح.');
+    }
+
+    public function updateTreasury(Request $request, TreasuryAccount $treasury)
+    {
+        if (Auth::user()->isEmployee()) {
+            abort(403);
+        }
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'balance' => 'required|numeric',
+            'account_number' => 'nullable|string|max:100',
+        ]);
+
+        $treasury->update($validated);
+
+        return back()->with('success', 'تم تعديل بيانات الخزينة بنجاح.');
+    }
+
+    public function destroyTreasury(TreasuryAccount $treasury)
+    {
+        if (Auth::user()->isEmployee()) {
+            abort(403);
+        }
+
+        $treasury->delete();
+
+        return back()->with('success', 'تم حذف الخزينة بنجاح.');
+    }
+
+    public function updateCategory(Request $request, AccountingCategory $category)
+    {
+        if (Auth::user()->isEmployee()) {
+            abort(403);
+        }
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+        ]);
+
+        $category->update($validated);
+
+        return back()->with('success', 'تم تعديل اسم البند المحاسبي بنجاح.');
+    }
+
+    public function destroyCategory(AccountingCategory $category)
+    {
+        if (Auth::user()->isEmployee()) {
+            abort(403);
+        }
+
+        $category->delete();
+
+        return back()->with('success', 'تم حذف البند المحاسبي بنجاح.');
+    }
+
+    public function storePayroll(Request $request)
+    {
+        if (Auth::user()->isEmployee()) {
+            abort(403);
+        }
+
+        DatabaseSchemaAligner::alignPayrolls();
+
+        $validated = $request->validate([
+            'user_id' => 'required|exists:users,id',
+            'year' => 'required|integer|min:2020|max:2035',
+            'month' => 'required|integer|min:1|max:12',
+            'base_salary' => 'required|numeric|min:0',
+            'worked_days' => 'required|integer|min:0|max:31',
+            'bonuses' => 'nullable|numeric|min:0',
+            'deductions' => 'nullable|numeric|min:0',
+            'status' => 'required|in:pending,paid',
+            'notes' => 'nullable|string|max:500',
+        ]);
+
+        $base = (float) $validated['base_salary'];
+        $bonuses = (float) ($validated['bonuses'] ?? 0);
+        $deductions = (float) ($validated['deductions'] ?? 0);
+        $net = max(0, round($base + $bonuses - $deductions, 2));
+
+        EmployeePayroll::updateOrCreate(
+            [
+                'user_id' => $validated['user_id'],
+                'year' => $validated['year'],
+                'month' => $validated['month'],
+            ],
+            [
+                'base_salary' => $base,
+                'worked_days' => (int) $validated['worked_days'],
+                'bonuses' => $bonuses,
+                'deductions' => $deductions,
+                'net_salary' => $net,
+                'status' => $validated['status'],
+                'paid_at' => $validated['status'] === 'paid' ? Carbon::now() : null,
+                'notes' => $validated['notes'] ?? null,
+                'created_by' => Auth::id(),
+            ]
+        );
+
+        return back()->with('success', 'تم حفظ وتحديث راتب الموظف وحساب صافي المرتب الشهري والسنوي بنجاح.');
+    }
+
+    public function destroyPayroll(EmployeePayroll $payroll)
+    {
+        if (Auth::user()->isEmployee()) {
+            abort(403);
+        }
+
+        $payroll->delete();
+
+        return back()->with('success', 'تم حذف سجل الراتب الشهري بنجاح.');
     }
 
     public function reports(Request $request)

@@ -28,19 +28,40 @@ class TaskController extends Controller
 
         $baseQuery = Task::with(['assignee', 'client', 'project', 'creator']);
 
-        // 1. Employee Isolation: Employees ONLY see their own assigned tasks
+        // 1. Employee Isolation: Employees ONLY see their own assigned tasks in their specialty
         if ($user->isEmployee()) {
             $baseQuery->where('assigned_to', $user->id);
+            if (! empty($user->department)) {
+                $baseQuery->where('department', $user->department);
+            }
         }
-        // 2. Content Creator Isolation: Content Creators ONLY see tasks of their assigned projects or tasks they created!
+        // 2. Content Creator Isolation: ONLY tasks assigned to them OR tasks they themselves created for team members
         elseif ($user->isContentCreator()) {
             $baseQuery->where(function ($q) use ($user) {
-                $q->whereHas('project', function ($pq) use ($user) {
-                    $pq->where('content_creator_id', $user->id);
-                })->orWhere('created_by', $user->id);
+                $q->where('assigned_to', $user->id)
+                    ->orWhere('created_by', $user->id);
             });
+            if ($request->filled('assigned_to')) {
+                $baseQuery->where('assigned_to', $request->assigned_to);
+            }
         }
-        // 3. Admin / General Manager: Sees all, can filter by creator or assignee
+        // 3. Department Manager Isolation: ONLY their own department
+        elseif (! $user->isAdmin() && $user->role === User::ROLE_MANAGER) {
+            $baseQuery->where(function ($q) use ($user) {
+                if (! empty($user->department)) {
+                    $q->where('department', $user->department)
+                        ->orWhere('assigned_to', $user->id)
+                        ->orWhere('created_by', $user->id);
+                } else {
+                    $q->where('assigned_to', $user->id)
+                        ->orWhere('created_by', $user->id);
+                }
+            });
+            if ($request->filled('assigned_to')) {
+                $baseQuery->where('assigned_to', $request->assigned_to);
+            }
+        }
+        // 4. Admin / General Manager: Sees all, can filter by assignee
         elseif ($request->filled('assigned_to')) {
             $baseQuery->where('assigned_to', $request->assigned_to);
         }
@@ -49,7 +70,7 @@ class TaskController extends Controller
             $baseQuery->where('status', $request->status);
         }
 
-        if ($request->filled('department')) {
+        if ($request->filled('department') && ! $user->isEmployee()) {
             $baseQuery->where('department', $request->department);
         }
 
@@ -233,10 +254,9 @@ class TaskController extends Controller
 
         // Check permission if Content Creator
         if ($user->isContentCreator()) {
-            $isOwnProject = $task->project && $task->project->content_creator_id === $user->id;
-            $isCreator = $task->created_by === $user->id;
-            if (! $isOwnProject && ! $isCreator) {
-                abort(403, 'غير مسموح لك بتعديل مهام تابعة لصانع محتوى آخر.');
+            $isOwn = $task->assigned_to === $user->id || $task->created_by === $user->id;
+            if (! $isOwn) {
+                abort(403, 'غير مسموح لك بتعديل مهام لم تقم بإنشائها وليست مسندة إليك.');
             }
         }
 

@@ -25,8 +25,12 @@ class DashboardController extends Controller
         // 1. Employee Dashboard (Privacy Mode)
         // =====================================================================
         if ($user->isEmployee()) {
-            $myTasks = Task::with(['project', 'client'])
-                ->where('assigned_to', $user->id)
+            $myTasksQuery = Task::with(['project', 'client'])
+                ->where('assigned_to', $user->id);
+            if (! empty($user->department)) {
+                $myTasksQuery->where('department', $user->department);
+            }
+            $myTasks = $myTasksQuery
                 ->orderByRaw("CASE status WHEN 'in_progress' THEN 1 WHEN 'not_started' THEN 2 WHEN 'on_leave' THEN 3 WHEN 'completed' THEN 4 ELSE 5 END")
                 ->orderBy('delivery_deadline', 'asc')
                 ->get();
@@ -68,12 +72,11 @@ class DashboardController extends Controller
             $deliveredProjectsCount = $myProjects->where('status', 'delivered')->count();
             $completedProjectsCount = $myProjects->where('status', 'completed')->count();
 
-            // Tasks under this Content Creator's projects
+            // Tasks strictly assigned to this Content Creator OR created by them
             $creatorTasks = Task::with(['assignee', 'client', 'project'])
                 ->where(function ($q) use ($user) {
-                    $q->whereHas('project', function ($pq) use ($user) {
-                        $pq->where('content_creator_id', $user->id);
-                    })->orWhere('created_by', $user->id);
+                    $q->where('assigned_to', $user->id)
+                        ->orWhere('created_by', $user->id);
                 })
                 ->orderBy('delivery_deadline', 'asc')
                 ->get();

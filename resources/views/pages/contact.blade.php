@@ -1,7 +1,7 @@
 @extends('layouts.public')
 
 @section('title', 'تواصل معنا واحصل على استشارة تسويقية فورية')
-@section('meta_description', 'تواصل مع فريق وكالة بريق للإعلام والتصميم لطلب استشارة تسويقية مجانية وعرض سعر فوري لمشروعك في مصر والسعودية والخليج.')
+@section('meta_description', 'تواصل مع فريق بريق للتسويق الإلكتروني لطلب استشارة تسويقية مجانية وعرض سعر فوري لمشروعك في جميع الدول العربية والعالم.')
 
 @section('content')
 <!-- Hero Header for Contact -->
@@ -111,7 +111,7 @@
                         </div>
                         <div>
                             <span class="text-[10px] text-gray-400 block font-medium">البريد الإلكتروني الرسمي:</span>
-                            <a href="mailto:contact@pariqagency.com" class="text-white hover:text-brand-gold font-mono transition">contact@pariqagency.com</a>
+                            <a href="mailto:Pariqmedia@gmail.com" class="text-white hover:text-brand-gold font-mono transition">Pariqmedia@gmail.com</a>
                         </div>
                     </div>
 

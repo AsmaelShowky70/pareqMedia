@@ -7,6 +7,7 @@ use App\Models\ContentPlan;
 use App\Models\PlatformNotification;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\DynamicOptions;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -34,13 +35,33 @@ class ContentPlanController extends Controller
 
         $user = Auth::user();
 
-        // 1. Month and Year Filtering (Default: current month)
+        // 1. Month and Year Filtering (Default: current month, supports 'all')
         $year = (int) $request->input('year', Carbon::now()->year);
-        $month = (int) $request->input('month', Carbon::now()->month);
+        $rawMonth = $request->input('month', (string) Carbon::now()->month);
+        $isAllMonths = ($rawMonth === 'all');
+        $month = $isAllMonths ? 'all' : max(1, min(12, (int) $rawMonth));
 
-        $selectedDate = Carbon::createFromDate($year, $month, 1);
+        $selectedDate = Carbon::createFromDate($year, $isAllMonths ? Carbon::now()->month : (int) $month, 1);
         $prevMonth = $selectedDate->copy()->subMonth();
         $nextMonth = $selectedDate->copy()->addMonth();
+
+        // 12-Month counts for selected year
+        $monthCounts = array_fill(1, 12, 0);
+        $yearPlans = ContentPlan::accessibleBy($user)
+            ->whereYear('publish_date', $year)
+            ->get(['id', 'publish_date']);
+        foreach ($yearPlans as $yp) {
+            if ($yp->publish_date) {
+                $mn = (int) $yp->publish_date->month;
+                if (isset($monthCounts[$mn])) {
+                    $monthCounts[$mn]++;
+                }
+            }
+        }
+        $yearTotalCount = $yearPlans->count();
+        $availableYears = range(Carbon::now()->year - 1, Carbon::now()->year + 2);
+        $contentStatuses = DynamicOptions::get('content_statuses');
+        $contentTypes = DynamicOptions::get('content_types');
 
         // 2. View Mode (table, calendar, pipeline)
         $view = $request->input('view', 'table');
@@ -58,7 +79,10 @@ class ContentPlanController extends Controller
         // Query with eager loading and strict isolation
         $query = ContentPlan::with(['client', 'project', 'contentCreator', 'task'])
             ->accessibleBy($user)
-            ->forMonth($year, $month);
+            ->whereYear('publish_date', $year);
+        if (! $isAllMonths) {
+            $query->whereMonth('publish_date', (int) $month);
+        }
 
         // Apply filters
         if ($clientId) {
@@ -107,7 +131,10 @@ class ContentPlanController extends Controller
             ->get();
 
         // 4. Calculate KPIs for selected month & filters
-        $totalMonthlyQuery = ContentPlan::accessibleBy($user)->forMonth($year, $month);
+        $totalMonthlyQuery = ContentPlan::accessibleBy($user)->whereYear('publish_date', $year);
+        if (! $isAllMonths) {
+            $totalMonthlyQuery->whereMonth('publish_date', (int) $month);
+        }
         if ($clientId) {
             $totalMonthlyQuery->where('client_id', $clientId);
         }
@@ -171,7 +198,12 @@ class ContentPlanController extends Controller
             'plansByDate',
             'clients',
             'creators',
-            'projects'
+            'projects',
+            'monthCounts',
+            'yearTotalCount',
+            'availableYears',
+            'contentStatuses',
+            'contentTypes'
         ));
     }
 
@@ -186,15 +218,15 @@ class ContentPlanController extends Controller
             'client_id' => 'required|exists:clients,id',
             'project_id' => 'nullable|exists:projects,id',
             'title' => 'required|string|max:255',
-            'content_type' => 'required|string|in:reel,carousel,post,story,video,tiktok,other',
+            'content_type' => 'required|string|max:100',
             'platforms' => 'nullable|array',
             'publish_date' => 'required|date',
             'publish_time' => 'nullable|string|max:10',
             'client_delivery_deadline' => 'nullable|date',
             'content_url' => 'nullable|string',
             'caption' => 'nullable|string',
-            'production_status' => 'required|string|in:idea,in_production,client_review,ready_to_publish',
-            'publishing_status' => 'required|string|in:scheduled,published,postponed,cancelled',
+            'production_status' => 'required|string|max:100',
+            'publishing_status' => 'required|string|max:100',
             'notes' => 'nullable|string',
             'content_creator_id' => 'nullable|exists:users,id',
         ]);
@@ -257,15 +289,15 @@ class ContentPlanController extends Controller
             'client_id' => 'required|exists:clients,id',
             'project_id' => 'nullable|exists:projects,id',
             'title' => 'required|string|max:255',
-            'content_type' => 'required|string|in:reel,carousel,post,story,video,tiktok,other',
+            'content_type' => 'required|string|max:100',
             'platforms' => 'nullable|array',
             'publish_date' => 'required|date',
             'publish_time' => 'nullable|string|max:10',
             'client_delivery_deadline' => 'nullable|date',
             'content_url' => 'nullable|string',
             'caption' => 'nullable|string',
-            'production_status' => 'required|string|in:idea,in_production,client_review,ready_to_publish',
-            'publishing_status' => 'required|string|in:scheduled,published,postponed,cancelled',
+            'production_status' => 'required|string|max:100',
+            'publishing_status' => 'required|string|max:100',
             'notes' => 'nullable|string',
             'content_creator_id' => 'nullable|exists:users,id',
         ]);

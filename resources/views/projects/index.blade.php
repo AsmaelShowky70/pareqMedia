@@ -5,12 +5,26 @@
 @section('page_subtitle', 'توزيع المشروعات على صناع المحتوى ومتابعة مراحل الإنتاج والتسليم للمدير العام')
 
 @section('content')
-<div class="space-y-6 pt-2" x-data="{ createModalOpen: false, deliverModalOpen: false, selectedProject: null }">
+<div class="space-y-6 pt-2" x-data="{ createModalOpen: false, deliverModalOpen: false, optionsModalOpen: false, selectedProject: null }">
+
+    <!-- 12-MONTH BAR -->
+    @include('partials.month-bar', [
+        'routeName' => 'projects.index',
+        'selectedYear' => $selectedYear,
+        'selectedMonth' => $selectedMonth,
+        'monthCounts' => $monthCounts,
+        'yearTotalCount' => $yearTotalCount,
+        'availableYears' => $availableYears,
+        'barTitle' => 'الأرشيف الشهري للمشروعات الكبرى (12 شهراً)',
+        'barSubtitle' => 'اختر الشهر أو كل السنة لمتابعة المشروعات والحملات التسويقية',
+    ])
 
     <!-- Top Action & Filter Bar -->
     <div class="bg-brand-card/80 border border-brand-border rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div class="flex flex-wrap items-center gap-3 text-xs">
-            <span class="text-gray-400">إجمالي المشروعات: <strong class="text-white">{{ $projects->total() }}</strong></span>
+        <form method="GET" action="{{ route('projects.index') }}" class="flex flex-wrap items-center gap-2.5 text-xs flex-1">
+            <input type="hidden" name="year" value="{{ $selectedYear }}">
+            <input type="hidden" name="month" value="{{ $selectedMonth }}">
+            <span class="text-gray-300 font-bold">إجمالي المشروعات: <strong class="text-white">{{ $projects->total() }}</strong></span>
 
             @if(Auth::user()->isContentCreator())
             <span class="px-2.5 py-1 rounded-full bg-blue-500/20 text-blue-300 font-bold border border-blue-500/30">
@@ -18,28 +32,45 @@
             </span>
             @endif
 
-            <!-- Admin filter by Content Creator -->
             @if(Auth::user()->isAdmin() && isset($contentCreators))
-            <form method="GET" action="{{ route('projects.index') }}" class="flex items-center gap-2">
-                <span class="text-gray-400">تصفية حسب صانع المحتوى:</span>
-                <select name="content_creator_id" onchange="this.form.submit()" 
-                        class="bg-brand-purple border border-brand-border rounded-xl text-xs text-white px-2.5 py-1.5 focus:outline-none focus:border-brand-gold">
-                    <option value="">كافة صناع المحتوى (الكل)</option>
-                    @foreach($contentCreators as $cc)
-                    <option value="{{ $cc->id }}" {{ request('content_creator_id') == $cc->id ? 'selected' : '' }}>
-                        {{ $cc->name }}
-                    </option>
-                    @endforeach
-                </select>
-            </form>
+            <select name="content_creator_id" onchange="this.form.submit()"
+                    class="bg-brand-purple border border-brand-border rounded-xl text-xs font-bold text-white px-2.5 py-1.5 focus:outline-none focus:border-brand-gold">
+                <option value="">كافة صناع المحتوى</option>
+                @foreach($contentCreators as $cc)
+                <option value="{{ $cc->id }}" {{ request('content_creator_id') == $cc->id ? 'selected' : '' }}>{{ $cc->name }}</option>
+                @endforeach
+            </select>
             @endif
-        </div>
 
-        <button @click="createModalOpen = true" type="button" 
-                class="px-4 py-2 rounded-xl bg-gradient-to-l from-brand-amber to-brand-yellow text-brand-dark font-black text-xs hover:brightness-110 shadow flex items-center justify-center gap-2">
-            <i class="fa-solid fa-folder-plus"></i>
-            <span>إضافة مشروع جديد</span>
-        </button>
+            <select name="status" onchange="this.form.submit()"
+                    class="bg-brand-purple border border-brand-border rounded-xl text-xs font-bold text-white px-2.5 py-1.5 focus:outline-none focus:border-brand-gold">
+                <option value="">جميع الحالات</option>
+                @foreach($projectStatuses as $psKey => $psLabel)
+                <option value="{{ $psKey }}" {{ request('status') === $psKey ? 'selected' : '' }}>{{ $psLabel }}</option>
+                @endforeach
+            </select>
+
+            <select name="category" onchange="this.form.submit()"
+                    class="bg-brand-purple border border-brand-border rounded-xl text-xs font-bold text-white px-2.5 py-1.5 focus:outline-none focus:border-brand-gold">
+                <option value="">جميع الأقسام/الأنواع</option>
+                @foreach($projectCategories as $pcKey => $pcLabel)
+                <option value="{{ $pcKey }}" {{ request('category') === $pcKey ? 'selected' : '' }}>{{ $pcLabel }}</option>
+                @endforeach
+            </select>
+        </form>
+
+        <div class="flex flex-wrap items-center gap-2">
+            <button @click="optionsModalOpen = true" type="button"
+                    class="px-3.5 py-2 rounded-xl bg-brand-purple hover:bg-brand-hover border border-brand-gold/40 text-brand-gold font-black text-xs transition flex items-center gap-1.5 shadow">
+                <i class="fa-solid fa-sliders"></i>
+                <span>إدارة الحالات والأقسام</span>
+            </button>
+            <button @click="createModalOpen = true" type="button"
+                    class="px-4 py-2 rounded-xl bg-gradient-to-l from-brand-amber to-brand-yellow text-brand-dark font-black text-xs hover:brightness-110 shadow flex items-center justify-center gap-2">
+                <i class="fa-solid fa-folder-plus"></i>
+                <span>إضافة مشروع جديد</span>
+            </button>
+        </div>
     </div>
 
     <!-- Projects Grid -->
@@ -50,20 +81,20 @@
             <div class="space-y-3">
                 <div class="flex items-start justify-between gap-2">
                     <span class="text-[10px] px-2 py-0.5 rounded-full font-bold bg-brand-purple border border-brand-border text-brand-gold">
-                        {{ $project->category_arabic }}
+                        {{ $projectCategories[$project->category] ?? $project->category_arabic }}
                     </span>
 
                     @if($project->status === 'delivered')
                     <span class="text-[10px] px-2.5 py-0.5 rounded-full font-black bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse">
-                        <i class="fa-solid fa-clock ml-1"></i>مسلم للمدير العام
+                        <i class="fa-solid fa-clock ml-1"></i>{{ $projectStatuses['delivered'] ?? 'مسلم للمدير العام' }}
                     </span>
                     @elseif($project->status === 'completed')
                     <span class="text-[10px] px-2.5 py-0.5 rounded-full font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/40">
-                        <i class="fa-solid fa-check-double ml-1"></i>معتمد ومكتمل
+                        <i class="fa-solid fa-check-double ml-1"></i>{{ $projectStatuses['completed'] ?? 'معتمد ومكتمل' }}
                     </span>
                     @else
                     <span class="text-[10px] px-2 py-0.5 rounded-full font-bold bg-purple-500/15 text-purple-300 border border-purple-500/30">
-                        {{ $project->status_arabic }}
+                        {{ $projectStatuses[$project->status] ?? $project->status_arabic }}
                     </span>
                     @endif
                 </div>
@@ -120,14 +151,24 @@
                         <i class="fa-solid fa-arrow-left text-[10px]"></i>
                     </a>
 
-                    <!-- If creator and not delivered, show quick deliver to GM button -->
-                    @if(Auth::user()->isContentCreator() && $project->content_creator_id === Auth::id() && $project->status !== 'delivered' && $project->status !== 'completed')
-                    <button @click="selectedProject = { id: {{ $project->id }}, title: '{{ addslashes($project->title) }}' }; deliverModalOpen = true;"
-                            type="button" 
-                            class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow transition">
-                        تسليم للمدير
-                    </button>
-                    @endif
+                    <div class="flex items-center gap-2">
+                        @if(Auth::user()->isContentCreator() && $project->content_creator_id === Auth::id() && $project->status !== 'delivered' && $project->status !== 'completed')
+                        <button @click="selectedProject = { id: {{ $project->id }}, title: '{{ addslashes($project->title) }}' }; deliverModalOpen = true;"
+                                type="button"
+                                class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow transition">
+                            تسليم للمدير
+                        </button>
+                        @endif
+                        @if(Auth::user()->isAdmin())
+                        <form method="POST" action="{{ route('projects.destroy', $project->id) }}" onsubmit="return confirm('هل أنت متأكد من حذف المشروع ({{ $project->title }})؟')" class="inline">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="p-1.5 rounded-lg bg-brand-purple hover:bg-rose-500/20 text-gray-300 hover:text-rose-400 transition" title="حذف المشروع">
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                        </form>
+                        @endif
+                    </div>
                 </div>
             </div>
         </div>
@@ -197,11 +238,9 @@
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">تصنيف المشروع</label>
                         <select name="category" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white focus:outline-none focus:border-brand-gold">
-                            <option value="video_production">إنتاج وتصوير فيديو</option>
-                            <option value="social_media">إدارة حسابات سوشيال ميديا</option>
-                            <option value="media_buying">إعلانات ممولة وميديا باينج</option>
-                            <option value="branding">هوية بصرية وبراندينج</option>
-                            <option value="full_campaign">حملة تسويقية متكاملة</option>
+                            @foreach($projectCategories as $pcKey => $pcLabel)
+                            <option value="{{ $pcKey }}">{{ $pcLabel }}</option>
+                            @endforeach
                         </select>
                     </div>
                     <div>
@@ -224,9 +263,9 @@
                 <div>
                     <label class="block font-bold text-gray-300 mb-1">حالة المشروع</label>
                     <select name="status" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white focus:outline-none focus:border-brand-gold">
-                        <option value="planning">تخطيط وتحضير</option>
-                        <option value="in_progress" selected>جاري العمل</option>
-                        <option value="review">مراجعة واعتماد</option>
+                        @foreach($projectStatuses as $psKey => $psLabel)
+                        <option value="{{ $psKey }}" {{ $psKey === 'in_progress' ? 'selected' : '' }}>{{ $psLabel }}</option>
+                        @endforeach
                     </select>
                 </div>
 
@@ -284,6 +323,15 @@
             </form>
         </div>
     </div>
+
+    @include('partials.options-modal', [
+        'modalVar' => 'optionsModalOpen',
+        'modalTitle' => 'إدارة حالات وأقسام المشروعات الكبرى (إضافة / تعديل / حذف)',
+        'groups' => [
+            ['key' => 'project_statuses', 'title' => 'حالات المشروعات', 'icon' => 'fa-solid fa-tags', 'placeholder' => 'مثال: بانتظار الدفعة الأولى'],
+            ['key' => 'project_categories', 'title' => 'أقسام وتصنيفات المشروعات', 'icon' => 'fa-solid fa-layer-group', 'placeholder' => 'مثال: تطوير مواقع / SEO'],
+        ],
+    ])
 
 </div>
 @endsection

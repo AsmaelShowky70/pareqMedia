@@ -7,46 +7,67 @@ use App\Models\ClientInstallment;
 use App\Models\FinancialTransaction;
 use App\Models\Payment;
 use App\Models\PlatformNotification;
+use App\Models\Task;
 use App\Models\TreasuryAccount;
+use App\Support\DatabaseSchemaAligner;
+use App\Support\DynamicOptions;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use App\Support\DatabaseSchemaAligner;
+use Illuminate\Validation\Rule;
 
 class ClientController extends Controller
 {
     public function index(Request $request)
     {
         $user = Auth::user();
-
-        // 1. Month / Year Filter for CRM Monthly Renewals & Monthly Tasks
-        $monthInput = $request->get('month', Carbon::now()->format('Y-m'));
-        try {
-            $selectedDate = Carbon::createFromFormat('Y-m', $monthInput)->startOfMonth();
-        } catch (\Exception $e) {
-            $selectedDate = Carbon::now()->startOfMonth();
+        if ($user->isEmployee()) {
+            abort(403, 'غير مصرح للموظفين بالدخول لسجل العملاء.');
         }
 
-        $selectedYear = $selectedDate->year;
-        $selectedMonth = $selectedDate->month;
+        // 1. Month / Year Filter (supports 12-Month Bar: year + month=1..12|'all' OR legacy Y-m)
+        $rawMonth = $request->get('month');
+        if ($rawMonth && preg_match('/^(\d{4})-(\d{2})$/', (string) $rawMonth, $m)) {
+            $selectedYear = (int) $m[1];
+            $selectedMonth = (int) $m[2];
+        } else {
+            $selectedYear = (int) $request->get('year', Carbon::now()->year);
+            $selectedMonth = ($rawMonth === 'all') ? 'all' : max(1, min(12, (int) ($rawMonth ?: Carbon::now()->month)));
+        }
+        $selectedDate = Carbon::createFromDate($selectedYear, $selectedMonth === 'all' ? Carbon::now()->month : (int) $selectedMonth, 1)->startOfMonth();
 
         $currentMonthStr = Carbon::now()->format('Y-m');
         $prevMonthStr = $selectedDate->copy()->subMonth()->format('Y-m');
         $nextMonthStr = $selectedDate->copy()->addMonth()->format('Y-m');
 
+        // Monthly client task counts across the 12 months of selectedYear
+        $monthCounts = array_fill(1, 12, 0);
+        $yearTasks = Task::whereNotNull('client_id')
+            ->whereRaw('YEAR(COALESCE(delivery_deadline, created_at)) = ?', [$selectedYear])
+            ->get(['id', 'delivery_deadline', 'created_at']);
+        foreach ($yearTasks as $yt) {
+            $ref = $yt->delivery_deadline ?? $yt->created_at;
+            if ($ref) {
+                $mn = (int) Carbon::parse($ref)->month;
+                if (isset($monthCounts[$mn])) {
+                    $monthCounts[$mn]++;
+                }
+            }
+        }
+        $yearTotalCount = $yearTasks->count();
+        $availableYears = range(Carbon::now()->year - 1, Carbon::now()->year + 2);
+        $clientStatuses = DynamicOptions::get('client_statuses');
+
         // Eager load tasks for the selected month and installments
         $clientsQuery = Client::with([
             'tasks' => function ($q) use ($selectedYear, $selectedMonth) {
-                $q->where(function ($sub) use ($selectedYear, $selectedMonth) {
-                    $sub->whereYear('delivery_deadline', $selectedYear)
-                        ->whereMonth('delivery_deadline', $selectedMonth);
-                })->orWhere(function ($sub) use ($selectedYear, $selectedMonth) {
-                    $sub->whereNull('delivery_deadline')
-                        ->whereYear('created_at', $selectedYear)
-                        ->whereMonth('created_at', $selectedMonth);
-                })->with('assignee');
+                $q->whereRaw('YEAR(COALESCE(delivery_deadline, created_at)) = ?', [$selectedYear]);
+                if ($selectedMonth !== 'all') {
+                    $q->whereRaw('MONTH(COALESCE(delivery_deadline, created_at)) = ?', [(int) $selectedMonth]);
+                }
+                $q->with('assignee');
             },
             'installments' => function ($q) {
                 $q->orderBy('due_date', 'asc');
@@ -88,6 +109,10 @@ class ClientController extends Controller
             'currentMonthStr',
             'prevMonthStr',
             'nextMonthStr',
+            'monthCounts',
+            'yearTotalCount',
+            'availableYears',
+            'clientStatuses',
             'totalMonthlyRetainers',
             'approachingInstallments',
             'user'
@@ -96,6 +121,9 @@ class ClientController extends Controller
 
     public function show(Request $request, Client $client)
     {
+        if (Auth::user()->isEmployee()) {
+            abort(403, 'غير مصرح للموظفين بالدخول لملفات العملاء.');
+        }
         $monthInput = $request->get('month', Carbon::now()->format('Y-m'));
         try {
             $selectedDate = Carbon::createFromFormat('Y-m', $monthInput)->startOfMonth();
@@ -142,7 +170,7 @@ class ClientController extends Controller
             'country' => 'required|string',
             'service_package' => 'nullable|string',
             'monthly_retainer' => 'nullable|numeric|min:0',
-            'status' => 'required|in:active,lead,completed,paused',
+            'status' => ['required', 'string', Rule::in(array_keys(DynamicOptions::get('client_statuses')))],
             'notes' => 'nullable|string',
         ]);
 
@@ -169,7 +197,7 @@ class ClientController extends Controller
             'country' => 'required|string',
             'service_package' => 'nullable|string',
             'monthly_retainer' => 'nullable|numeric|min:0',
-            'status' => 'required|in:active,lead,completed,paused',
+            'status' => ['required', 'string', Rule::in(array_keys(DynamicOptions::get('client_statuses')))],
             'notes' => 'nullable|string',
         ]);
 

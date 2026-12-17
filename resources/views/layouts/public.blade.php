@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@yield('title', 'وكالة بريق للإعلام والتصميم') | نصنع لعلامتك التجارية بريقاً استثنائياً</title>
+    <title>@yield('title', 'بريق للتسويق الإلكتروني') | نصنع لعلامتك التجارية بريقاً استثنائياً</title>
     
     @include('partials.pwa-meta')
     
@@ -593,11 +593,11 @@
                         </div>
                         <div class="flex items-center gap-2">
                             <i class="fa-solid fa-envelope text-[#FF9420] text-xs"></i>
-                            <span class="font-mono text-white">contact@pariqagency.com</span>
+                            <a href="mailto:Pariqmedia@gmail.com" class="font-mono text-white hover:text-[#FF9420] transition">Pariqmedia@gmail.com</a>
                         </div>
                         <div class="flex items-center gap-2">
                             <i class="fa-solid fa-globe text-[#3E24C5] text-xs"></i>
-                            <span>مصر • السعودية • الإمارات • الأردن • قطر • عمان</span>
+                            <span>نخدم عملاءنا في جميع الدول العربية والعالم</span>
                         </div>
                         <div class="pt-2">
                             <a href="{{ route('public.contact') }}" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[#FF9420] to-[#FFBA70] text-black font-black hover:brightness-110 transition text-[11px] shadow-[0_0_20px_rgba(255,148,32,0.4)]">
@@ -613,7 +613,7 @@
             <!-- Bottom Copyright -->
             <div class="pt-8 border-t border-[#3E24C5]/30 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-right">
                 <div class="text-[11px] text-gray-300">
-                    مفتاح نجاحك في التسويق والإبداع • جميع الحقوق محفوظة © {{ date('Y') }} <span class="text-white font-bold">وكالة بريق للإعلام والتصميم</span>.
+                    مفتاح نجاحك في التسويق والإبداع • جميع الحقوق محفوظة © {{ date('Y') }} <span class="text-white font-bold">بريق للتسويق الإلكتروني</span>.
                 </div>
                 <div class="flex items-center gap-4 text-[11px] text-gray-300">
                     <a href="{{ route('public.services') }}" class="hover:text-[#FF9420] transition">خدماتنا</a>

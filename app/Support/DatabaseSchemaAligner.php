@@ -27,6 +27,7 @@ class DatabaseSchemaAligner
             self::alignTestimonials();
             self::alignSiteSettings();
             self::alignTeamMembers();
+            self::alignPayrolls();
         } catch (\Throwable $e) {
             // Fail safely without disrupting user requests
             \Illuminate\Support\Facades\Log::warning('DatabaseSchemaAligner warning: ' . $e->getMessage());
@@ -933,6 +934,36 @@ class DatabaseSchemaAligner
             }
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('alignUsers warning: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Ensure `employee_payrolls` table exists for monthly employee & editor salaries.
+     */
+    public static function alignPayrolls(): void
+    {
+        try {
+            if (!Schema::hasTable('employee_payrolls')) {
+                Schema::create('employee_payrolls', function (\Illuminate\Database\Schema\Blueprint $table) {
+                    $table->id();
+                    $table->unsignedBigInteger('user_id');
+                    $table->integer('year');
+                    $table->tinyInteger('month');
+                    $table->decimal('base_salary', 12, 2)->default(0);
+                    $table->integer('worked_days')->default(30);
+                    $table->decimal('bonuses', 12, 2)->default(0);
+                    $table->decimal('deductions', 12, 2)->default(0);
+                    $table->decimal('net_salary', 12, 2)->default(0);
+                    $table->string('status', 50)->default('pending');
+                    $table->timestamp('paid_at')->nullable();
+                    $table->text('notes')->nullable();
+                    $table->unsignedBigInteger('created_by')->nullable();
+                    $table->timestamps();
+                    $table->unique(['user_id', 'year', 'month']);
+                });
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('alignPayrolls warning: ' . $e->getMessage());
         }
     }
 }

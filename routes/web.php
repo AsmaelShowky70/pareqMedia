@@ -12,6 +12,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PortfolioAdminController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\SystemOptionController;
 use App\Http\Controllers\TaskController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
@@ -82,6 +83,11 @@ Route::middleware('auth')->group(function () {
     Route::post('/tasks/{task}/photographer/checkin', [TaskController::class, 'photographerCheckin'])->name('tasks.photographer.checkin');
     Route::post('/tasks/{task}/photographer/deliver', [TaskController::class, 'photographerDeliver'])->name('tasks.photographer.deliver');
 
+    // Unified Dynamic System Options (Clients, Projects, Content Plans, Accounting)
+    Route::post('/system-options/{group}', [SystemOptionController::class, 'store'])->name('system-options.store');
+    Route::put('/system-options/{group}/{key}', [SystemOptionController::class, 'update'])->name('system-options.update');
+    Route::delete('/system-options/{group}/{key}', [SystemOptionController::class, 'destroy'])->name('system-options.destroy');
+
     // =========================================================================
     // Projects Engine & Content Creator Workflow (Delivery to GM)
     // =========================================================================
@@ -120,8 +126,16 @@ Route::middleware('auth')->group(function () {
     // =========================================================================
     Route::get('/accounting', [AccountingController::class, 'index'])->name('accounting.index');
     Route::post('/accounting/transactions', [AccountingController::class, 'storeTransaction'])->name('accounting.transactions.store');
+    Route::put('/accounting/transactions/{transaction}', [AccountingController::class, 'updateTransaction'])->name('accounting.transactions.update');
+    Route::delete('/accounting/transactions/{transaction}', [AccountingController::class, 'destroyTransaction'])->name('accounting.transactions.destroy');
     Route::post('/accounting/treasuries', [AccountingController::class, 'storeTreasury'])->name('accounting.treasuries.store');
+    Route::put('/accounting/treasuries/{treasury}', [AccountingController::class, 'updateTreasury'])->name('accounting.treasuries.update');
+    Route::delete('/accounting/treasuries/{treasury}', [AccountingController::class, 'destroyTreasury'])->name('accounting.treasuries.destroy');
     Route::post('/accounting/categories', [AccountingController::class, 'storeCategory'])->name('accounting.categories.store');
+    Route::put('/accounting/categories/{category}', [AccountingController::class, 'updateCategory'])->name('accounting.categories.update');
+    Route::delete('/accounting/categories/{category}', [AccountingController::class, 'destroyCategory'])->name('accounting.categories.destroy');
+    Route::post('/accounting/payrolls', [AccountingController::class, 'storePayroll'])->name('accounting.payrolls.store');
+    Route::delete('/accounting/payrolls/{payroll}', [AccountingController::class, 'destroyPayroll'])->name('accounting.payrolls.destroy');
     Route::get('/accounting/reports', [AccountingController::class, 'reports'])->name('accounting.reports');
     Route::get('/accounting/export-excel', [AccountingController::class, 'exportExcel'])->name('accounting.export-excel');
 
