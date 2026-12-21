@@ -45,7 +45,12 @@ class ClientController extends Controller
         // Monthly client task counts across the 12 months of selectedYear
         $monthCounts = array_fill(1, 12, 0);
         $yearTasks = Task::whereNotNull('client_id')
-            ->whereRaw('YEAR(COALESCE(delivery_deadline, created_at)) = ?', [$selectedYear])
+            ->where(function ($q) use ($selectedYear) {
+                $q->whereYear('delivery_deadline', $selectedYear)
+                    ->orWhere(function ($q2) use ($selectedYear) {
+                        $q2->whereNull('delivery_deadline')->whereYear('created_at', $selectedYear);
+                    });
+            })
             ->get(['id', 'delivery_deadline', 'created_at']);
         foreach ($yearTasks as $yt) {
             $ref = $yt->delivery_deadline ?? $yt->created_at;
@@ -63,10 +68,19 @@ class ClientController extends Controller
         // Eager load tasks for the selected month and installments
         $clientsQuery = Client::with([
             'tasks' => function ($q) use ($selectedYear, $selectedMonth) {
-                $q->whereRaw('YEAR(COALESCE(delivery_deadline, created_at)) = ?', [$selectedYear]);
-                if ($selectedMonth !== 'all') {
-                    $q->whereRaw('MONTH(COALESCE(delivery_deadline, created_at)) = ?', [(int) $selectedMonth]);
-                }
+                $q->where(function ($sub) use ($selectedYear, $selectedMonth) {
+                    $sub->where(function ($q1) use ($selectedYear, $selectedMonth) {
+                        $q1->whereYear('delivery_deadline', $selectedYear);
+                        if ($selectedMonth !== 'all') {
+                            $q1->whereMonth('delivery_deadline', (int) $selectedMonth);
+                        }
+                    })->orWhere(function ($q2) use ($selectedYear, $selectedMonth) {
+                        $q2->whereNull('delivery_deadline')->whereYear('created_at', $selectedYear);
+                        if ($selectedMonth !== 'all') {
+                            $q2->whereMonth('created_at', (int) $selectedMonth);
+                        }
+                    });
+                });
                 $q->with('assignee');
             },
             'installments' => function ($q) {

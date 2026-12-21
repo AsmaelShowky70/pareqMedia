@@ -49,7 +49,15 @@ class ProjectController extends Controller
         // Compute 12-month counts for selectedYear
         $monthCounts = array_fill(1, 12, 0);
         $yearProjects = (clone $baseQuery)
-            ->whereRaw('YEAR(COALESCE(deadline, start_date, created_at)) = ?', [$selectedYear])
+            ->where(function ($q) use ($selectedYear) {
+                $q->whereYear('deadline', $selectedYear)
+                    ->orWhere(function ($q2) use ($selectedYear) {
+                        $q2->whereNull('deadline')->whereYear('start_date', $selectedYear);
+                    })
+                    ->orWhere(function ($q3) use ($selectedYear) {
+                        $q3->whereNull('deadline')->whereNull('start_date')->whereYear('created_at', $selectedYear);
+                    });
+            })
             ->get(['id', 'deadline', 'start_date', 'created_at']);
         foreach ($yearProjects as $yp) {
             $ref = $yp->deadline ?? $yp->start_date ?? $yp->created_at;
@@ -65,8 +73,16 @@ class ProjectController extends Controller
 
         $query = clone $baseQuery;
         if ($selectedMonth !== 'all') {
-            $query->whereRaw('YEAR(COALESCE(deadline, start_date, created_at)) = ?', [$selectedYear])
-                ->whereRaw('MONTH(COALESCE(deadline, start_date, created_at)) = ?', [(int) $selectedMonth]);
+            $mInt = (int) $selectedMonth;
+            $query->where(function ($q) use ($selectedYear, $mInt) {
+                $q->where(function ($q1) use ($selectedYear, $mInt) {
+                    $q1->whereYear('deadline', $selectedYear)->whereMonth('deadline', $mInt);
+                })->orWhere(function ($q2) use ($selectedYear, $mInt) {
+                    $q2->whereNull('deadline')->whereYear('start_date', $selectedYear)->whereMonth('start_date', $mInt);
+                })->orWhere(function ($q3) use ($selectedYear, $mInt) {
+                    $q3->whereNull('deadline')->whereNull('start_date')->whereYear('created_at', $selectedYear)->whereMonth('created_at', $mInt);
+                });
+            });
         }
 
         $projects = $query->latest()->paginate(15)->withQueryString();

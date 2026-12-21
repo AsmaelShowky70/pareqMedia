@@ -26,10 +26,30 @@ class WebPushService
         }
 
         try {
-            $res = @openssl_pkey_new([
+            $options = [
                 'curve_name' => 'prime256v1',
                 'private_key_type' => OPENSSL_KEYTYPE_EC,
-            ]);
+            ];
+
+            $res = @openssl_pkey_new($options);
+            if (! $res) {
+                $cnfCandidates = array_filter([
+                    getenv('OPENSSL_CONF') ?: null,
+                    '/etc/ssl/openssl.cnf',
+                    '/usr/lib/ssl/openssl.cnf',
+                    'C:/xampp/apache/conf/openssl.cnf',
+                    'C:/xampp/php/extras/ssl/openssl.cnf',
+                ]);
+                foreach ($cnfCandidates as $cnfPath) {
+                    if (is_file($cnfPath)) {
+                        $options['config'] = $cnfPath;
+                        $res = @openssl_pkey_new($options);
+                        if ($res) {
+                            break;
+                        }
+                    }
+                }
+            }
             if (! $res) {
                 return null;
             }
@@ -45,7 +65,10 @@ class WebPushService
             $pubBase64Url = self::base64UrlEncode($uncompressed);
 
             $exportedPem = '';
-            if (! openssl_pkey_export($res, $exportedPem) || empty($exportedPem)) {
+            $exportOk = isset($options['config'])
+                ? @openssl_pkey_export($res, $exportedPem, null, ['config' => $options['config']])
+                : @openssl_pkey_export($res, $exportedPem);
+            if (! $exportOk || empty($exportedPem)) {
                 return null;
             }
 

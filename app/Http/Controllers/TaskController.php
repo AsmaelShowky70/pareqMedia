@@ -85,7 +85,12 @@ class TaskController extends Controller
 
         // Compute per-month task counts for the selected year (using delivery_deadline or created_at)
         $yearTasksForCounts = (clone $baseQuery)
-            ->whereRaw('YEAR(COALESCE(delivery_deadline, created_at)) = ?', [$selectedYear])
+            ->where(function ($q) use ($selectedYear) {
+                $q->whereYear('delivery_deadline', $selectedYear)
+                    ->orWhere(function ($q2) use ($selectedYear) {
+                        $q2->whereNull('delivery_deadline')->whereYear('created_at', $selectedYear);
+                    });
+            })
             ->get(['id', 'delivery_deadline', 'created_at']);
 
         $monthCounts = array_fill(1, 12, 0);
@@ -102,10 +107,19 @@ class TaskController extends Controller
 
         // Filter tasks by selected year & month
         $query = clone $baseQuery;
-        $query->whereRaw('YEAR(COALESCE(delivery_deadline, created_at)) = ?', [$selectedYear]);
-        if ($selectedMonth !== 'all') {
-            $query->whereRaw('MONTH(COALESCE(delivery_deadline, created_at)) = ?', [$selectedMonth]);
-        }
+        $query->where(function ($q) use ($selectedYear, $selectedMonth) {
+            $q->where(function ($q1) use ($selectedYear, $selectedMonth) {
+                $q1->whereYear('delivery_deadline', $selectedYear);
+                if ($selectedMonth !== 'all') {
+                    $q1->whereMonth('delivery_deadline', (int) $selectedMonth);
+                }
+            })->orWhere(function ($q2) use ($selectedYear, $selectedMonth) {
+                $q2->whereNull('delivery_deadline')->whereYear('created_at', $selectedYear);
+                if ($selectedMonth !== 'all') {
+                    $q2->whereMonth('created_at', (int) $selectedMonth);
+                }
+            });
+        });
 
         $tasks = $query->orderByRaw("CASE status WHEN 'in_progress' THEN 1 WHEN 'not_started' THEN 2 WHEN 'not_worked' THEN 3 WHEN 'on_leave' THEN 4 WHEN 'completed' THEN 5 ELSE 6 END")
             ->orderBy('delivery_deadline', 'asc')
