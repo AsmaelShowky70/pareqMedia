@@ -76,6 +76,14 @@ class ClientController extends Controller
         ])
             ->withCount(['projects', 'tasks', 'payments']);
 
+        // Privacy Isolation: Content Creators only see clients they actually work with (via their projects or tasks)
+        if ($user->isContentCreator()) {
+            $clientsQuery->where(function ($q) use ($user) {
+                $q->whereHas('projects', fn ($pq) => $pq->where('content_creator_id', $user->id))
+                    ->orWhereHas('tasks', fn ($tq) => $tq->where('created_by', $user->id)->orWhere('assigned_to', $user->id));
+            });
+        }
+
         if ($request->filled('status')) {
             $clientsQuery->where('status', $request->status);
         }
@@ -211,6 +219,32 @@ class ClientController extends Controller
         $client->delete();
 
         return back()->with('success', 'تم حذف العميل بنجاح.');
+    }
+
+    /**
+     * Privacy-preserving client autocomplete search (requires at least 2 characters, never dumps full client list).
+     */
+    public function searchApi(Request $request)
+    {
+        $user = Auth::user();
+        if ($user->isEmployee()) {
+            abort(403);
+        }
+
+        $q = trim((string) $request->query('q', ''));
+        if (mb_strlen($q) < 2) {
+            return response()->json([]);
+        }
+
+        $results = Client::where(function ($query) use ($q) {
+            $query->where('name', 'like', "%{$q}%")
+                ->orWhere('brand_name', 'like', "%{$q}%");
+        })
+            ->orderBy('name')
+            ->limit(8)
+            ->get(['id', 'name', 'brand_name']);
+
+        return response()->json($results);
     }
 
     // =========================================================================

@@ -33,7 +33,7 @@ class PlatformNotification extends Model
      */
     public static function send(int $userId, string $type, string $title, string $message, string $icon = 'bell', ?string $actionUrl = null): self
     {
-        return self::create([
+        $notif = self::create([
             'user_id' => $userId,
             'type' => $type,
             'title' => $title,
@@ -42,6 +42,11 @@ class PlatformNotification extends Model
             'action_url' => $actionUrl,
             'is_read' => false,
         ]);
+
+        // Trigger background OS-level Web Push notification (even when browser/app is closed)
+        \App\Support\WebPushService::sendToUser($userId);
+
+        return $notif;
     }
 
     /**

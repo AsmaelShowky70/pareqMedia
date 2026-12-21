@@ -209,11 +209,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">العميل <span class="text-red-400">*</span></label>
-                        <select name="client_id" required class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white focus:outline-none focus:border-brand-gold">
-                            @foreach($clients as $c)
-                            <option value="{{ $c->id }}">{{ $c->name }}</option>
-                            @endforeach
-                        </select>
+                        @include('partials.client-search-input', ['fieldName' => 'client_id', 'required' => true])
                     </div>
 
                     <!-- Assign Content Creator -->

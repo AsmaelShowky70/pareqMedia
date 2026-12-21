@@ -1,32 +1,28 @@
-// Pariq Agency Progressive Web App (PWA) Service Worker v3
-const CACHE_NAME = 'pariq-pwa-v4';
+// Pariq ERP Progressive Web App (PWA) Service Worker v5
+const CACHE_NAME = 'pariq-erp-v5';
+const PUSH_META_CACHE = 'pariq-push-meta';
 const STATIC_ASSETS = [
-    '/',
-    '/?source=pwa',
     '/manifest.json',
-    '/images/icon-192.png',
-    '/images/icon-512.png'
+    '/images/icon-72.png?v=2',
+    '/images/icon-192.png?v=2',
+    '/images/icon-512.png?v=2'
 ];
 
-// 1. Install & Cache Core Shell Assets
 self.addEventListener('install', (event) => {
     event.waitUntil(
         caches.open(CACHE_NAME).then((cache) => {
-            return cache.addAll(STATIC_ASSETS).catch((err) => {
-                console.log('PWA Shell cache partial warning:', err);
-            });
+            return cache.addAll(STATIC_ASSETS).catch(() => {});
         })
     );
     self.skipWaiting();
 });
 
-// 2. Activate & Clean Outdated Caches
 self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches.keys().then((keys) => {
             return Promise.all(
                 keys.map((key) => {
-                    if (key !== CACHE_NAME) {
+                    if (key !== CACHE_NAME && key !== PUSH_META_CACHE) {
                         return caches.delete(key);
                     }
                 })
@@ -36,17 +32,35 @@ self.addEventListener('activate', (event) => {
     self.clients.claim();
 });
 
-// 3. Fetch Strategy: Network First with Cache Fallback
+// Store pull_token sent from page so background push can fetch exact Arabic notification even when browser is closed
+self.addEventListener('message', (event) => {
+    if (event.data && event.data.type === 'SAVE_PUSH_TOKEN' && event.data.token) {
+        event.waitUntil(
+            caches.open(PUSH_META_CACHE).then((cache) => {
+                return cache.put('/__push_token', new Response(event.data.token));
+            })
+        );
+    }
+});
+
+// Network-first fetch strategy (bypass API, auth, and dynamic ERP endpoints)
 self.addEventListener('fetch', (event) => {
     if (event.request.method !== 'GET') return;
 
     const url = new URL(event.request.url);
-
-    // Bypass API calls, auth routes, and dynamic admin endpoints
-    if (url.pathname.startsWith('/api/') || 
-        url.pathname.startsWith('/logout') || 
+    if (
+        url.pathname.startsWith('/api/') ||
+        url.pathname.startsWith('/logout') ||
+        url.pathname.startsWith('/login') ||
         url.pathname.startsWith('/admin') ||
-        url.pathname.endsWith('fix.php')) {
+        url.pathname.startsWith('/dashboard') ||
+        url.pathname.startsWith('/tasks') ||
+        url.pathname.startsWith('/clients') ||
+        url.pathname.startsWith('/projects') ||
+        url.pathname.startsWith('/accounting') ||
+        url.pathname.startsWith('/content-plans') ||
+        url.pathname.startsWith('/cms')
+    ) {
         return;
     }
 
@@ -61,63 +75,62 @@ self.addEventListener('fetch', (event) => {
                 }
                 return response;
             })
-            .catch(() => {
-                return caches.match(event.request).then((cached) => {
-                    if (cached) return cached;
-                    if (event.request.mode === 'navigate') {
-                        return caches.match('/');
-                    }
-                });
-            })
+            .catch(() => caches.match(event.request))
     );
 });
 
-// 4. Handle Incoming Push Notifications
+// Handle Background Web Push Notifications (Works even when browser/app is closed!)
 self.addEventListener('push', (event) => {
-    let data = {
-        title: 'وكالة بريق للتسويق',
+    const fallbackData = {
+        title: 'نظام بريق للتسويق الإلكتروني',
         body: 'لديك إشعار جديد في منصة بريق',
-        icon: '/images/icon-192.png',
-        badge: '/images/icon-72.png',
         url: '/dashboard'
+    };
+
+    const showNotif = (data) => {
+        return self.registration.showNotification(data.title || fallbackData.title, {
+            body: data.body || fallbackData.body,
+            icon: '/images/icon-192.png?v=2',
+            badge: '/images/icon-72.png?v=2',
+            vibrate: [200, 100, 200],
+            requireInteraction: true,
+            dir: 'rtl',
+            lang: 'ar',
+            tag: 'pariq-notif-' + Date.now(),
+            data: { url: data.url || '/dashboard' }
+        });
     };
 
     if (event.data) {
         try {
             const parsed = event.data.json();
-            data = Object.assign(data, parsed);
-        } catch (e) {
-            data.body = event.data.text();
-        }
+            event.waitUntil(showNotif(parsed));
+            return;
+        } catch (e) {}
     }
 
-    const options = {
-        body: data.body,
-        icon: data.icon || '/images/icon-192.png',
-        badge: data.badge || '/images/icon-72.png',
-        vibrate: [200, 100, 200],
-        data: {
-            url: data.url || '/dashboard'
-        },
-        dir: 'rtl',
-        lang: 'ar',
-        actions: [
-            { action: 'open', title: 'عرض التفاصيل' },
-            { action: 'close', title: 'إغلاق' }
-        ]
-    };
-
+    // Zero-payload VAPID push: pull exact latest notification from server using stored pull_token
     event.waitUntil(
-        self.registration.showNotification(data.title, options)
+        caches.open(PUSH_META_CACHE)
+            .then((cache) => cache.match('/__push_token'))
+            .then((resp) => (resp ? resp.text() : ''))
+            .then((token) => {
+                const pullUrl = '/api/notifications/sw-latest' + (token ? '?token=' + encodeURIComponent(token) : '');
+                return fetch(pullUrl, { credentials: 'include' })
+                    .then((r) => (r.ok ? r.json() : fallbackData))
+                    .catch(() => fallbackData);
+            })
+            .then((data) => showNotif(data))
+            .catch(() => showNotif(fallbackData))
     );
 });
 
-// 5. Notification Click Action
+// Notification Click -> Open or Focus the ERP System at the exact URL
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
 
-    const targetUrl = (event.notification.data && event.notification.data.url) 
-        ? event.notification.data.url 
+    const targetUrl = (event.notification.data && event.notification.data.url)
+        ? event.notification.data.url
         : '/dashboard';
 
     event.waitUntil(
@@ -125,7 +138,9 @@ self.addEventListener('notificationclick', (event) => {
             for (let i = 0; i < windowClients.length; i++) {
                 const client = windowClients[i];
                 if (client.url.includes(self.location.origin) && 'focus' in client) {
-                    client.navigate(targetUrl);
+                    if ('navigate' in client) {
+                        client.navigate(targetUrl);
+                    }
                     return client.focus();
                 }
             }

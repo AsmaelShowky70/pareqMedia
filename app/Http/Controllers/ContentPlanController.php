@@ -162,8 +162,16 @@ class ContentPlanController extends Controller
             });
         }
 
-        // 6. Clients and Creators for filter dropdowns
-        $clients = Client::orderBy('name')->get();
+        // 6. Clients and Creators for filter dropdowns (Privacy: Content Creators only see their own assigned clients)
+        $clientsQuery = Client::orderBy('name');
+        if ($user->isContentCreator()) {
+            $clientsQuery->where(function ($q) use ($user) {
+                $q->whereHas('projects', fn ($pq) => $pq->where('content_creator_id', $user->id))
+                    ->orWhereHas('contentPlans', fn ($cpq) => $cpq->where('content_creator_id', $user->id)->orWhere('created_by', $user->id))
+                    ->orWhereHas('tasks', fn ($tq) => $tq->where('created_by', $user->id)->orWhere('assigned_to', $user->id));
+            });
+        }
+        $clients = $clientsQuery->get();
         $creators = User::where('role', User::ROLE_CONTENT_CREATOR)->orderBy('name')->get();
 
         // Accessible projects for the modal

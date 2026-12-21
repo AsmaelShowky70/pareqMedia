@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@yield('title', 'بريق للتسويق الإلكتروني') | نصنع لعلامتك التجارية بريقاً استثنائياً</title>
     
-    @include('partials.pwa-meta')
+    @include('partials.pwa-meta', ['isPublicSite' => true])
     
     <meta name="description" content="@yield('meta_description', 'وكالة بريق حلول تسويق إلكتروني وتصميم جرافيك متكاملة مع تصوير ومونتاج فيديو احترافي سينمائي، تصميم هويات بصرية، وإعلانات ممولة في مصر والسعودية والخليج.')">
     <meta name="keywords" content="بريق, وكالة بريق, تصميم جرافيك, تصوير سينمائي, مونتاج ريلز, هوية بصرية, اعلانات ممولة, pariq agency, creative studio">

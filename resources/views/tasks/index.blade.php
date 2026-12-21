@@ -848,12 +848,7 @@
                     <!-- Client & Project -->
                     <div>
                         <label class="block font-bold text-gray-200 mb-1">العميل</label>
-                        <select name="client_id" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white font-bold text-xs focus:outline-none focus:border-brand-gold">
-                            <option value="">بدون عميل (مهمة داخلية)</option>
-                            @foreach($clients as $c)
-                            <option value="{{ $c->id }}">{{ $c->name }}</option>
-                            @endforeach
-                        </select>
+                        @include('partials.client-search-input', ['fieldName' => 'client_id', 'required' => false])
                     </div>
 
                     <div>

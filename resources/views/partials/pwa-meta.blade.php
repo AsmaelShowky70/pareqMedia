@@ -1,13 +1,13 @@
 <!-- Progressive Web App (PWA) Meta & Icons -->
-<link rel="manifest" href="/manifest.json">
-<meta name="theme-color" content="#0B0314">
+@if(!($isPublicSite ?? false))
+<link rel="manifest" href="/manifest.json?v=5">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="application-name" content="بريق Pariq">
-
-<!-- Apple iOS PWA Meta -->
+<meta name="application-name" content="بريق ERP">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="بريق Pariq">
+<meta name="apple-mobile-web-app-title" content="بريق ERP">
+@endif
+<meta name="theme-color" content="#0B0314">
 <link rel="apple-touch-icon" href="{{ asset('images/icon-192.png') }}?v=2">
 <link rel="apple-touch-icon" sizes="152x152" href="{{ asset('images/icon-152.png') }}?v=2">
 <link rel="apple-touch-icon" sizes="192x192" href="{{ asset('images/icon-192.png') }}?v=2">

@@ -28,6 +28,7 @@ class DatabaseSchemaAligner
             self::alignSiteSettings();
             self::alignTeamMembers();
             self::alignPayrolls();
+            self::alignPushSubscriptions();
         } catch (\Throwable $e) {
             // Fail safely without disrupting user requests
             \Illuminate\Support\Facades\Log::warning('DatabaseSchemaAligner warning: ' . $e->getMessage());
@@ -928,6 +929,9 @@ class DatabaseSchemaAligner
             if (!Schema::hasColumn('users', 'is_active')) {
                 $columnsToAdd[] = "ADD COLUMN `is_active` tinyint(1) NOT NULL DEFAULT 1";
             }
+            if (!Schema::hasColumn('users', 'avatar')) {
+                $columnsToAdd[] = "ADD COLUMN `avatar` varchar(500) DEFAULT NULL";
+            }
 
             if (!empty($columnsToAdd)) {
                 DB::statement("ALTER TABLE `users` " . implode(', ', $columnsToAdd));
@@ -964,6 +968,30 @@ class DatabaseSchemaAligner
             }
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('alignPayrolls warning: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Ensure `push_subscriptions` table exists for background Web Push notifications.
+     */
+    public static function alignPushSubscriptions(): void
+    {
+        try {
+            if (!Schema::hasTable('push_subscriptions')) {
+                Schema::create('push_subscriptions', function (\Illuminate\Database\Schema\Blueprint $table) {
+                    $table->id();
+                    $table->unsignedBigInteger('user_id')->index();
+                    $table->text('endpoint');
+                    $table->string('endpoint_hash', 64)->unique();
+                    $table->text('p256dh')->nullable();
+                    $table->string('auth', 255)->nullable();
+                    $table->string('pull_token', 64)->unique();
+                    $table->string('user_agent', 255)->nullable();
+                    $table->timestamps();
+                });
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('alignPushSubscriptions warning: ' . $e->getMessage());
         }
     }
 }

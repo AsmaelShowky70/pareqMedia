@@ -580,7 +580,7 @@
                 <div class="p-3 rounded-xl bg-brand-purple/60 border border-brand-border flex items-center justify-between text-xs gap-2">
                     <div class="min-w-0">
                         <div class="font-bold text-white truncate">{{ $inst->title }}</div>
-                        <div class="text-[10px] sm:text-[11px] text-brand-gold font-bold truncate mt-0.5">العميل: {{ $inst->client->name }}</div>
+                        <div class="text-[10px] sm:text-[11px] text-brand-gold font-bold truncate mt-0.5">العميل: {{ $inst->client?->name ?? 'غير محدد' }}</div>
                         <span class="inline-block mt-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold border {{ $urg['badge'] }}">
                             {{ $urg['label'] }}
                         </span>
@@ -620,7 +620,7 @@
                     <div class="space-y-1 min-w-0">
                         <div class="font-bold text-white truncate">{{ $pTask->title }}</div>
                         <div class="text-[10px] sm:text-[11px] text-gray-300 truncate">
-                            المصور: <strong class="text-brand-gold">{{ $pTask->assignee->name }}</strong>
+                            المصور: <strong class="text-brand-gold">{{ $pTask->assignee?->name ?? 'غير محدد' }}</strong>
                         </div>
                         <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold {{ $pTask->attendance_status === 'checked_in' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300 animate-pulse' }}">
                             <i class="fa-solid {{ $pTask->attendance_status === 'checked_in' ? 'fa-circle-check' : 'fa-person-walking' }}"></i>
@@ -675,7 +675,7 @@
                 <div class="min-w-0">
                     <div class="font-bold text-white truncate">{{ $tp->title }}</div>
                     <div class="text-[10px] sm:text-[11px] text-brand-gold font-semibold mt-0.5 truncate">
-                        {{ $tp->client->brand_name ?? $tp->client->name }}
+                        {{ $tp->client?->brand_name ?? $tp->client?->name ?? 'عميل' }}
                     </div>
                     <div class="flex items-center gap-1.5 mt-1">
                         <span class="px-1.5 py-0.5 rounded text-[9px] font-bold {{ $tBadge['badge'] }}">
@@ -741,7 +741,7 @@
                                     </span>
                                     @if($task->client)
                                     <span class="text-[10px] sm:text-xs text-brand-gold font-bold truncate max-w-[150px]">
-                                        • {{ $task->client->name }}
+                                        • {{ $task->client?->name ?? '' }}
                                     </span>
                                     @endif
                                 </div>

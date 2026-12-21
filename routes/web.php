@@ -31,6 +31,7 @@ Route::get('/contact', [HomeController::class, 'contact'])->name('public.contact
 Route::post('/inquiries', [HomeController::class, 'submitInquiry'])->name('inquiries.store');
 Route::get('/invoice/receipt/{receipt_number}', [CashierController::class, 'publicReceipt'])->name('public.receipt');
 Route::get('/media/drive/{id}', [PortfolioAdminController::class, 'streamDriveMedia'])->name('media.drive');
+Route::get('/api/notifications/sw-latest', [NotificationController::class, 'swLatest'])->name('notifications.sw-latest');
 
 // Admin Panel Access (/admin) & Login
 Route::get('/admin', [AuthController::class, 'showLogin'])->name('admin');
@@ -54,6 +55,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/notifications/{notification}/read', [NotificationController::class, 'markAsRead'])->name('notifications.read');
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
     Route::get('/api/notifications/unread-feed', [NotificationController::class, 'unreadFeed'])->name('notifications.unread-feed');
+    Route::get('/api/push/vapid-key', [NotificationController::class, 'vapidPublicKey'])->name('push.vapid-key');
+    Route::post('/api/push/subscribe', [NotificationController::class, 'subscribePush'])->name('push.subscribe');
+    Route::get('/api/clients/search', [ClientController::class, 'searchApi'])->name('clients.search-api');
 
     // =========================================================================
     // Employee Personal Portfolio

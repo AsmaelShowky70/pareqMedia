@@ -26,9 +26,13 @@
             <div class="space-y-3">
                 <div class="flex items-start justify-between gap-3">
                     <div class="flex items-center gap-3">
+                        @if(!empty($u->avatar))
+                        <img src="{{ asset(ltrim($u->avatar, '/')) }}" alt="{{ $u->name }}" class="w-12 h-12 rounded-xl object-cover border-2 border-brand-yellow/60 shadow">
+                        @else
                         <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-brand-amber to-brand-yellow text-brand-dark font-black flex items-center justify-center text-lg shadow">
                             {{ mb_substr($u->name, 0, 1) }}
                         </div>
+                        @endif
                         <div>
                             <h3 class="text-base font-bold text-white">{{ $u->name }}</h3>
                             <div class="text-xs text-brand-gold font-medium">{{ $u->job_title }}</div>
@@ -109,11 +113,17 @@
                 <button @click="createModalOpen = false" class="text-gray-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
-            <form method="POST" action="{{ route('users.store') }}" class="space-y-3 text-xs">
+            <form method="POST" action="{{ route('users.store') }}" enctype="multipart/form-data" class="space-y-3 text-xs">
                 @csrf
-                <div>
-                    <label class="block font-bold text-gray-300 mb-1">الاسم الكامل <span class="text-red-400">*</span></label>
-                    <input type="text" name="name" required placeholder="مثال: أحمد عبد الله" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-gray-300 mb-1">الاسم الكامل <span class="text-red-400">*</span></label>
+                        <input type="text" name="name" required placeholder="مثال: أحمد عبد الله" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-gray-300 mb-1">صورة الحساب الشخصية (اختياري)</label>
+                        <input type="file" name="avatar_file" accept="image/*" class="w-full px-2.5 py-1.5 bg-brand-purple border border-brand-border rounded-xl text-gray-200 text-[11px] file:ml-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-brand-yellow file:text-brand-dark file:font-bold">
+                    </div>
                 </div>
 
                 <div class="grid grid-cols-2 gap-3">
@@ -190,13 +200,19 @@
                 <button @click="editModalOpen = false" class="text-gray-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
             </div>
 
-            <form method="POST" :action="'{{ url('users') }}/' + (selectedUser ? selectedUser.id : '')" class="space-y-3 text-xs">
+            <form method="POST" :action="'{{ url('users') }}/' + (selectedUser ? selectedUser.id : '')" enctype="multipart/form-data" class="space-y-3 text-xs">
                 @csrf
                 @method('PUT')
 
-                <div>
-                    <label class="block font-bold text-gray-300 mb-1">الاسم الكامل <span class="text-red-400">*</span></label>
-                    <input type="text" name="name" x-bind:value="selectedUser ? selectedUser.name : ''" required class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-gray-300 mb-1">الاسم الكامل <span class="text-red-400">*</span></label>
+                        <input type="text" name="name" x-bind:value="selectedUser ? selectedUser.name : ''" required class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-gray-300 mb-1">تحديث صورة الحساب الشخصية</label>
+                        <input type="file" name="avatar_file" accept="image/*" class="w-full px-2.5 py-1.5 bg-brand-purple border border-brand-border rounded-xl text-gray-200 text-[11px] file:ml-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-brand-yellow file:text-brand-dark file:font-bold">
+                    </div>
                 </div>
 
                 <div class="grid grid-cols-2 gap-3">

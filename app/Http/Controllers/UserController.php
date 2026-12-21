@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class UserController extends Controller
 {
@@ -38,7 +39,20 @@ class UserController extends Controller
             'department' => 'required|string',
             'job_title' => 'required|string|max:255',
             'daily_quota' => 'nullable|string',
+            'avatar_file' => 'nullable|image|mimes:jpeg,png,jpg,webp,gif|max:5120',
         ]);
+
+        if ($request->hasFile('avatar_file')) {
+            $file = $request->file('avatar_file');
+            $uploadPath = public_path('uploads/avatars');
+            if (! file_exists($uploadPath)) {
+                @mkdir($uploadPath, 0755, true);
+            }
+            $filename = time().'_'.Str::random(8).'.'.$file->getClientOriginalExtension();
+            $file->move($uploadPath, $filename);
+            $validated['avatar'] = '/uploads/avatars/'.$filename;
+        }
+        unset($validated['avatar_file']);
 
         $validated['password'] = Hash::make($validated['password']);
         $validated['is_active'] = true;
@@ -72,7 +86,20 @@ class UserController extends Controller
             'job_title' => 'required|string|max:255',
             'daily_quota' => 'nullable|string',
             'is_active' => 'boolean',
+            'avatar_file' => 'nullable|image|mimes:jpeg,png,jpg,webp,gif|max:5120',
         ]);
+
+        if ($request->hasFile('avatar_file')) {
+            $file = $request->file('avatar_file');
+            $uploadPath = public_path('uploads/avatars');
+            if (! file_exists($uploadPath)) {
+                @mkdir($uploadPath, 0755, true);
+            }
+            $filename = time().'_'.Str::random(8).'.'.$file->getClientOriginalExtension();
+            $file->move($uploadPath, $filename);
+            $validated['avatar'] = '/uploads/avatars/'.$filename;
+        }
+        unset($validated['avatar_file']);
 
         if (! empty($validated['password'])) {
             $validated['password'] = Hash::make($validated['password']);

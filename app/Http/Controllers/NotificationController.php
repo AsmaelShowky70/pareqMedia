@@ -3,7 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\PlatformNotification;
+use App\Support\DatabaseSchemaAligner;
+use App\Support\WebPushService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class NotificationController extends Controller
 {
@@ -79,6 +84,102 @@ class NotificationController extends Controller
         return response()->json([
             'count' => $unreadCount,
             'notifications' => $latestNotifications,
+        ]);
+    }
+
+    /**
+     * Return VAPID public key for browser PushManager.subscribe().
+     */
+    public function vapidPublicKey()
+    {
+        $keys = WebPushService::getVapidKeys();
+
+        return response()->json([
+            'publicKey' => $keys['public'] ?? null,
+        ]);
+    }
+
+    /**
+     * Save or update a user's Web Push subscription for background notifications.
+     */
+    public function subscribePush(Request $request)
+    {
+        DatabaseSchemaAligner::alignPushSubscriptions();
+
+        $validated = $request->validate([
+            'endpoint' => 'required|url|max:2000',
+            'p256dh' => 'nullable|string|max:500',
+            'auth' => 'nullable|string|max:255',
+        ]);
+
+        $userId = Auth::id();
+        $endpointHash = hash('sha256', $validated['endpoint']);
+        $existing = DB::table('push_subscriptions')->where('endpoint_hash', $endpointHash)->first();
+        $pullToken = $existing?->pull_token ?? Str::random(48);
+
+        DB::table('push_subscriptions')->updateOrInsert(
+            ['endpoint_hash' => $endpointHash],
+            [
+                'user_id' => $userId,
+                'endpoint' => $validated['endpoint'],
+                'p256dh' => $validated['p256dh'] ?? null,
+                'auth' => $validated['auth'] ?? null,
+                'pull_token' => $pullToken,
+                'user_agent' => substr((string) $request->userAgent(), 0, 250),
+                'updated_at' => now(),
+                'created_at' => $existing ? $existing->created_at : now(),
+            ]
+        );
+
+        return response()->json([
+            'success' => true,
+            'pull_token' => $pullToken,
+        ]);
+    }
+
+    /**
+     * Service Worker background pull endpoint (called on push event even when app/browser is closed).
+     */
+    public function swLatest(Request $request)
+    {
+        $token = (string) $request->query('token', '');
+        $userId = null;
+
+        if ($token !== '' && \Illuminate\Support\Facades\Schema::hasTable('push_subscriptions')) {
+            $sub = DB::table('push_subscriptions')->where('pull_token', $token)->first();
+            if ($sub) {
+                $userId = (int) $sub->user_id;
+            }
+        }
+
+        if (! $userId && Auth::check()) {
+            $userId = Auth::id();
+        }
+
+        if (! $userId) {
+            return response()->json([
+                'title' => 'نظام بريق للتسويق الإلكتروني',
+                'body' => 'لديك تحديث أو إشعار جديد في السيستم',
+                'url' => '/dashboard',
+            ]);
+        }
+
+        $latest = PlatformNotification::where('user_id', $userId)
+            ->latest()
+            ->first();
+
+        if (! $latest) {
+            return response()->json([
+                'title' => 'نظام بريق للتسويق الإلكتروني',
+                'body' => 'لديك إشعار جديد في السيستم',
+                'url' => '/dashboard',
+            ]);
+        }
+
+        return response()->json([
+            'title' => $latest->title,
+            'body' => $latest->message,
+            'url' => $latest->action_url ?: '/dashboard',
         ]);
     }
 }

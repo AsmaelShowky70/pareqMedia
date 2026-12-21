@@ -128,9 +128,13 @@
             <!-- Current User Badge Summary -->
             <div class="p-4 mx-4 mt-4 rounded-xl bg-brand-card/70 border border-brand-border/60">
                 <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-brand-amber to-brand-yellow text-brand-dark font-black flex items-center justify-center text-base shadow">
+                    @if(!empty(Auth::user()?->avatar))
+                    <img src="{{ asset(ltrim(Auth::user()->avatar, '/')) }}" alt="{{ Auth::user()->name }}" class="w-10 h-10 rounded-lg object-cover border border-brand-yellow/60 shadow shrink-0">
+                    @else
+                    <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-brand-amber to-brand-yellow text-brand-dark font-black flex items-center justify-center text-base shadow shrink-0">
                         {{ mb_substr(Auth::user()?->name ?? 'م', 0, 1) }}
                     </div>
+                    @endif
                     <div class="flex-1 min-w-0">
                         <div class="text-sm font-bold text-white truncate">{{ Auth::user()?->name ?? 'مستخدم' }}</div>
                         <div class="text-xs text-brand-gold font-medium truncate">{{ Auth::user()?->job_title ?? Auth::user()?->department_name_arabic ?? 'إدارة' }}</div>
@@ -307,6 +311,16 @@
                 </div>
 
                 <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                    <!-- Install ERP App Button (Desktop / Mobile) -->
+                    <button @click="installErpApp()"
+                            x-show="!isStandalone"
+                            type="button"
+                            class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-200 text-[11px] sm:text-xs font-bold border border-indigo-400/40 transition shadow active:scale-95"
+                            title="تثبيت برنامج السيستم على سطح المكتب أو الهاتف">
+                        <i class="fa-solid fa-download text-brand-gold"></i>
+                        <span class="hidden lg:inline">تثبيت برنامج السيستم</span>
+                    </button>
+
                     <!-- Web Push Notification Enable Button (Visible on Mobile & Desktop) -->
                     <button @click="requestNotificationPermission()" 
                             x-show="notificationPermission !== 'granted'" 
@@ -381,9 +395,13 @@
 
                     <!-- User Pill -->
                     <div class="flex items-center gap-3 pl-2 pr-3 py-1.5 rounded-full bg-brand-card border border-brand-border">
-                        <div class="w-7 h-7 rounded-full bg-gradient-to-br from-brand-amber to-brand-yellow text-brand-dark font-black flex items-center justify-center text-xs">
+                        @if(!empty(Auth::user()->avatar))
+                        <img src="{{ asset(ltrim(Auth::user()->avatar, '/')) }}" alt="{{ Auth::user()->name }}" class="w-8 h-8 rounded-full object-cover border-2 border-brand-yellow/70 shadow shrink-0">
+                        @else
+                        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-brand-amber to-brand-yellow text-brand-dark font-black flex items-center justify-center text-xs shrink-0">
                             {{ mb_substr(Auth::user()->name, 0, 1) }}
                         </div>
+                        @endif
                         <div class="hidden md:block text-right">
                             <div class="text-xs font-bold text-white">{{ Auth::user()->name }}</div>
                             <div class="text-[10px] text-brand-gold font-medium">{{ Auth::user()->job_title }}</div>
@@ -457,7 +475,28 @@
         </div>
     </div>
 
-    <!-- PWA & Push Notifications Client Script -->
+    <!-- iOS / Install / Notification Help Modal -->
+    <div x-show="guideModalOpen"
+         x-transition
+         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+         style="display: none;">
+        <div @click.away="guideModalOpen = false"
+             class="w-full max-w-md bg-brand-card border border-brand-yellow/40 rounded-2xl p-6 shadow-2xl space-y-4 text-right">
+            <div class="flex items-center justify-between pb-3 border-b border-brand-border">
+                <h3 class="text-sm font-black text-white flex items-center gap-2">
+                    <i class="fa-solid fa-mobile-screen-button text-brand-gold"></i>
+                    <span x-text="guideTitle"></span>
+                </h3>
+                <button @click="guideModalOpen = false" type="button" class="text-gray-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="text-xs font-bold text-gray-200 leading-relaxed space-y-2.5" x-html="guideBody"></div>
+            <div class="pt-3 border-t border-brand-border text-left">
+                <button @click="guideModalOpen = false" type="button" class="px-5 py-2 rounded-xl bg-brand-yellow text-brand-dark font-black text-xs">فهمت، حسناً</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PWA & Background Web Push Notifications Client Script -->
     <script>
         function pariqApp() {
             return {
@@ -465,36 +504,101 @@
                 unreadCount: {{ Auth::user()->unreadNotificationsCount() }},
                 notifications: [],
                 notificationPermission: (typeof Notification !== 'undefined') ? Notification.permission : 'default',
+                isIos: /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream,
+                isStandalone: window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true,
+                guideModalOpen: false,
+                guideTitle: '',
+                guideBody: '',
+                swReg: null,
 
                 initApp() {
-                    // 1. Register PWA Service Worker
                     if ('serviceWorker' in navigator) {
-                        navigator.serviceWorker.register('/sw.js')
+                        navigator.serviceWorker.register('/sw.js', { scope: '/' })
                             .then(reg => {
-                                console.log('Pariq PWA ServiceWorker Registered successfully');
+                                this.swReg = reg;
+                                if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                                    this.notificationPermission = 'granted';
+                                    this.subscribeBackgroundPush(reg);
+                                }
                             })
-                            .catch(err => {
-                                console.log('PWA ServiceWorker registration failed: ', err);
-                            });
+                            .catch(err => console.log('SW note:', err));
                     }
 
-                    // 2. Check and auto-prompt notification permission if not yet decided
-                    if ('Notification' in window) {
-                        this.notificationPermission = Notification.permission;
-                        if (Notification.permission === 'default') {
-                            setTimeout(() => {
-                                this.requestNotificationPermission();
-                            }, 2500);
-                        }
-                    }
-
-                    // 3. Fetch notifications initial feed
                     this.fetchNotifications();
-
-                    // 4. Periodic Polling for real-time notifications (every 15s)
                     setInterval(() => {
                         this.fetchNotifications();
                     }, 15000);
+                },
+
+                urlBase64ToUint8Array(base64String) {
+                    const padding = '='.repeat((4 - base64String.length % 4) % 4);
+                    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+                    const rawData = window.atob(base64);
+                    const outputArray = new Uint8Array(rawData.length);
+                    for (let i = 0; i < rawData.length; ++i) {
+                        outputArray[i] = rawData.charCodeAt(i);
+                    }
+                    return outputArray;
+                },
+
+                async subscribeBackgroundPush(reg) {
+                    try {
+                        if (!reg || !('pushManager' in reg)) return;
+                        const keyRes = await fetch('/api/push/vapid-key');
+                        const keyData = await keyRes.json();
+                        if (!keyData || !keyData.publicKey) return;
+
+                        let sub = await reg.pushManager.getSubscription();
+                        if (!sub) {
+                            sub = await reg.pushManager.subscribe({
+                                userVisibleOnly: true,
+                                applicationServerKey: this.urlBase64ToUint8Array(keyData.publicKey)
+                            });
+                        }
+
+                        const subJson = sub.toJSON();
+                        const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                        const saveRes = await fetch('/api/push/subscribe', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': csrf,
+                                'Accept': 'application/json'
+                            },
+                            body: JSON.stringify({
+                                endpoint: subJson.endpoint,
+                                p256dh: subJson.keys ? subJson.keys.p256dh : null,
+                                auth: subJson.keys ? subJson.keys.auth : null
+                            })
+                        });
+                        const saved = await saveRes.json();
+                        if (saved && saved.pull_token) {
+                            const worker = reg.active || reg.waiting || reg.installing;
+                            if (worker) {
+                                worker.postMessage({ type: 'SAVE_PUSH_TOKEN', token: saved.pull_token });
+                            }
+                        }
+                    } catch (e) {
+                        console.log('Push subscribe note:', e);
+                    }
+                },
+
+                async installErpApp() {
+                    if (window.pariqDeferredPrompt) {
+                        window.pariqDeferredPrompt.prompt();
+                        await window.pariqDeferredPrompt.userChoice;
+                        window.pariqDeferredPrompt = null;
+                        return;
+                    }
+                    if (this.isIos) {
+                        this.guideTitle = 'تثبيت برنامج السيستم (بريق ERP) على الآيفون';
+                        this.guideBody = '<p>1. اضغط على زر <strong>المشاركة (Share ⬆️)</strong> في شريط المتصفح بالأسفل.</p><p>2. اختر <strong>«إضافة إلى الشاشة الرئيسية / Add to Home Screen»</strong>.</p><p>3. سيظهر تطبيق <strong>بريق ERP</strong> مباشرة على شاشة الهاتف ويفتح السيستم تلقائياً.</p>';
+                        this.guideModalOpen = true;
+                        return;
+                    }
+                    this.guideTitle = 'تثبيت برنامج السيستم على سطح المكتب أو الأندرويد';
+                    this.guideBody = '<p>• <strong>على الكمبيوتر (Chrome / Edge):</strong> اضغط على أيقونة التثبيت <i class="fa-solid fa-download text-brand-gold"></i> الموجودة في يمين شريط العنوان بالأعلى ثم اختر <strong>Install / تثبيت</strong>.</p><p>• <strong>على الأندرويد:</strong> اضغط على القائمة (⋮) بالأعلى ثم اختر <strong>إضافة إلى الشاشة الرئيسية / Install App</strong>.</p><p class="text-emerald-300">سيفتح التطبيق مباشرة على نظام الإدارة (لوحة التحكم) وليس معرض الأعمال.</p>';
+                    this.guideModalOpen = true;
                 },
 
                 fetchNotifications() {
@@ -505,7 +609,6 @@
                             this.unreadCount = data.count;
                             this.notifications = data.notifications;
 
-                            // If new notification arrived
                             if (data.count > prevCount && prevCount >= 0) {
                                 this.playNotificationSound();
                                 if (data.notifications.length > 0) {
@@ -517,35 +620,66 @@
                         .catch(err => console.log('Notification feed error', err));
                 },
 
-                requestNotificationPermission() {
-                    if (!('Notification' in window)) {
-                        alert('متصفحك لا يدعم نظام إشعارات سطح المكتب.');
+                async requestNotificationPermission() {
+                    // iPhone Safari/Chrome inside browser tab (must be added to Home Screen for iOS Web Push)
+                    if (this.isIos && !this.isStandalone && !('Notification' in window)) {
+                        this.guideTitle = 'تفعيل الإشعارات الفورية على الآيفون (iOS)';
+                        this.guideBody = '<p class="text-amber-300">نظام Apple iOS يشترط تثبيت التطبيق على الشاشة الرئيسية أولاً لتفعيل إشعارات الخلفية:</p><p>1. اضغط على زر <strong>المشاركة (⬆️)</strong> في أسفل المتصفح.</p><p>2. اختر <strong>«إضافة إلى الشاشة الرئيسية / Add to Home Screen»</strong>.</p><p>3. افتح تطبيق <strong>بريق ERP</strong> من الشاشة الرئيسية واضغط <strong>«تفعيل الإشعارات الآن»</strong>.</p>';
+                        this.guideModalOpen = true;
                         return;
                     }
-                    Notification.requestPermission().then(permission => {
-                        this.notificationPermission = permission;
-                        if (permission === 'granted') {
-                            new Notification('وكالة بريق للتسويق', {
-                                body: 'تم تفعيل الإشعارات الفورية بنجاح على هذا الجهاز!',
-                                icon: '/images/logo.png'
-                            });
-                        }
-                    });
+
+                    if (!('Notification' in window)) {
+                        this.guideTitle = 'تفعيل الإشعارات';
+                        this.guideBody = '<p>يرجى فتح السيستم عبر متصفح Chrome أو Edge أو Safari المحدّث وتثبيت التطبيق على جهازك لتفعيل الإشعارات الفورية.</p>';
+                        this.guideModalOpen = true;
+                        return;
+                    }
+
+                    if (Notification.permission === 'denied') {
+                        this.guideTitle = 'الإشعارات محظورة حالياً في المتصفح';
+                        this.guideBody = '<p>تم حظر الإشعارات سابقاً لهذا الموقع. لإعادة تفعيلها:</p><p>1. اضغط على أيقونة <strong>الإعدادات / القفل 🔒</strong> بجانب رابط <code>pariqagency.com</code> بالأعلى.</p><p>2. غيّر خيار <strong>الإشعارات (Notifications)</strong> إلى <strong>السماح (Allow)</strong> ثم أعد تحميل الصفحة.</p>';
+                        this.guideModalOpen = true;
+                        return;
+                    }
+
+                    const permission = await Notification.requestPermission();
+                    this.notificationPermission = permission;
+
+                    if (permission === 'granted') {
+                        const reg = this.swReg || await navigator.serviceWorker.ready;
+                        await this.subscribeBackgroundPush(reg);
+                        this.showBrowserNotification('نظام بريق للتسويق الإلكتروني', 'تم تفعيل الإشعارات الفورية بنجاح! ستصلك التنبيهات حتى والتطبيق مغلق.', '/dashboard');
+                    }
                 },
 
-                showBrowserNotification(title, message, url) {
-                    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                async showBrowserNotification(title, message, url) {
+                    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+                    try {
+                        const reg = this.swReg || (navigator.serviceWorker ? await navigator.serviceWorker.ready : null);
+                        if (reg && 'showNotification' in reg) {
+                            await reg.showNotification(title, {
+                                body: message,
+                                icon: '/images/icon-192.png?v=2',
+                                badge: '/images/icon-72.png?v=2',
+                                vibrate: [200, 100, 200],
+                                dir: 'rtl',
+                                lang: 'ar',
+                                data: { url: url || '/dashboard' }
+                            });
+                            return;
+                        }
                         const notif = new Notification(title, {
                             body: message,
-                            icon: '/images/logo.png',
+                            icon: '/images/icon-192.png?v=2',
                             data: { url: url }
                         });
                         notif.onclick = function() {
                             window.focus();
-                            if (url && url !== '#') {
-                                window.location.href = url;
-                            }
+                            if (url && url !== '#') window.location.href = url;
                         };
+                    } catch (e) {
+                        console.log('Show notif note:', e);
                     }
                 },
 
@@ -556,8 +690,8 @@
                         const gain = ctx.createGain();
                         osc.connect(gain);
                         gain.connect(ctx.destination);
-                        osc.frequency.setValueAtTime(587.33, ctx.currentTime); // D5
-                        osc.frequency.setValueAtTime(880, ctx.currentTime + 0.1); // A5
+                        osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+                        osc.frequency.setValueAtTime(880, ctx.currentTime + 0.1);
                         gain.gain.setValueAtTime(0.1, ctx.currentTime);
                         gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
                         osc.start();
