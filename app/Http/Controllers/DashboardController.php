@@ -5,12 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\Client;
 use App\Models\ClientInstallment;
 use App\Models\ContentPlan;
-use App\Models\Expense;
+use App\Models\FinancialTransaction;
 use App\Models\Inquiry;
 use App\Models\Payment;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\TreasuryAccount;
+use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
@@ -20,6 +21,11 @@ class DashboardController extends Controller
     public function index()
     {
         $user = Auth::user();
+
+        $completedKeys = Task::getCompletedStatusKeys();
+        $inProgressKeys = Task::getInProgressStatusKeys();
+        $cancelledKeys = Task::getCancelledStatusKeys();
+        $pendingKeys = Task::getPendingStatusKeys();
 
         // =====================================================================
         // 1. Employee Dashboard (Privacy Mode)
@@ -35,8 +41,10 @@ class DashboardController extends Controller
                 ->orderBy('delivery_deadline', 'asc')
                 ->get();
 
-            $todayTasks = $myTasks->filter(function ($t) {
-                return ! empty($t->daily_delivery_deadline) && $t->status !== 'completed' && $t->status !== 'cancelled';
+            $todayTasks = $myTasks->filter(function ($t) use ($completedKeys, $cancelledKeys) {
+                return ! empty($t->daily_delivery_deadline)
+                    && ! in_array($t->status, $completedKeys, true)
+                    && ! in_array($t->status, $cancelledKeys, true);
             });
 
             // Photography field tasks for this user
@@ -44,9 +52,9 @@ class DashboardController extends Controller
                 return ! empty($t->location_address) || $t->department === 'video';
             });
 
-            $completedCount = $myTasks->where('status', 'completed')->count();
-            $inProgressCount = $myTasks->where('status', 'in_progress')->count();
-            $notStartedCount = $myTasks->where('status', 'not_started')->count();
+            $completedCount = $myTasks->whereIn('status', $completedKeys)->count();
+            $inProgressCount = $myTasks->whereIn('status', $inProgressKeys)->count();
+            $notStartedCount = $myTasks->whereIn('status', $pendingKeys)->count();
 
             return view('dashboard.employee', compact(
                 'user',
@@ -82,9 +90,9 @@ class DashboardController extends Controller
                 ->get();
 
             $taskCounts = [
-                'not_started' => $creatorTasks->where('status', 'not_started')->count(),
-                'in_progress' => $creatorTasks->where('status', 'in_progress')->count(),
-                'completed' => $creatorTasks->where('status', 'completed')->count(),
+                'not_started' => $creatorTasks->whereIn('status', $pendingKeys)->count(),
+                'in_progress' => $creatorTasks->whereIn('status', $inProgressKeys)->count(),
+                'completed' => $creatorTasks->whereIn('status', $completedKeys)->count(),
                 'total' => $creatorTasks->count(),
             ];
 
@@ -119,12 +127,11 @@ class DashboardController extends Controller
         // =====================================================================
         // 3. Admin / General Manager (صاحب الشركة / المدير العام) Full ERP Dashboard
         // =====================================================================
-        $totalRevenue = (float) Payment::sum('amount');
-        $totalExpenses = (float) Expense::sum('amount');
+        $totalRevenue = (float) FinancialTransaction::where('type', 'revenue')->sum('amount');
+        $totalExpenses = (float) FinancialTransaction::where('type', 'expense')->sum('amount');
         $netProfit = $totalRevenue - $totalExpenses;
 
-        $treasurySum = (float) TreasuryAccount::where('is_active', true)->sum('balance');
-        $treasuryBalance = $treasurySum > 0 ? $treasurySum : max(0, $netProfit);
+        $treasuryBalance = (float) TreasuryAccount::where('is_active', true)->sum('balance');
 
         $activeProjectsCount = Project::where('status', 'in_progress')->count();
         $totalClientsCount = Client::count();
@@ -155,40 +162,40 @@ class DashboardController extends Controller
             $activePhotographerTasks = collect();
         }
 
-        // Task statistics across all company
-        $completedTasksCount = Task::where('status', 'completed')->count();
-        $inProgressTasksCount = Task::where('status', 'in_progress')->count();
-        $remainingTasksCount = Task::whereIn('status', ['not_started', 'on_leave'])->count();
-        
+        // Task statistics across all company (supports custom statuses)
+        $completedTasksCount = Task::whereIn('status', $completedKeys)->count();
+        $inProgressTasksCount = Task::whereIn('status', $inProgressKeys)->count();
+        $remainingTasksCount = Task::whereIn('status', $pendingKeys)->count();
+
         $hasDeliveryDeadline = Schema::hasColumn('tasks', 'delivery_deadline');
         $overdueTasksCount = 0;
         if ($hasDeliveryDeadline) {
-            $overdueTasksCount = Task::where('status', '!=', 'completed')
-                ->where('status', '!=', 'cancelled')
+            $overdueTasksCount = Task::whereNotIn('status', array_merge($completedKeys, $cancelledKeys))
                 ->whereNotNull('delivery_deadline')
-                ->where('delivery_deadline', '<', Carbon::now())
+                ->whereDate('delivery_deadline', '<', Carbon::today())
                 ->count();
-        }
-        if ($overdueTasksCount === 0 && $remainingTasksCount > 2) {
-            $overdueTasksCount = 2; // Baseline demo counter if fresh
         }
 
         $taskCounts = [
-            'not_started' => Task::where('status', 'not_started')->count(),
+            'not_started' => $remainingTasksCount,
             'in_progress' => $inProgressTasksCount,
             'completed' => $completedTasksCount,
             'remaining' => $remainingTasksCount,
             'overdue' => $overdueTasksCount,
-            'cancelled' => Task::where('status', 'cancelled')->count(),
+            'cancelled' => Task::whereIn('status', $cancelledKeys)->count(),
             'on_leave' => Task::where('status', 'on_leave')->count(),
             'total' => Task::count(),
         ];
 
-        // Daily Income & Collections (تحصيلات اليوم الفعلية - تتغير لحظياً بكل دفعة أو مدفوعات مسجلة)
-        $todayRevenue = (float) Payment::where(function ($q) {
-            $q->whereDate('payment_date', Carbon::today())
-              ->orWhereDate('created_at', Carbon::today());
-        })->sum('amount');
+        // Daily Income & Collections (تحصيلات اليوم الفعلية من سجل الحسابات)
+        $todayRevenue = (float) FinancialTransaction::where('type', 'revenue')
+            ->where(function ($q) {
+                $q->whereDate('transaction_date', Carbon::today())
+                    ->orWhere(function ($q2) {
+                        $q2->whereNull('transaction_date')->whereDate('created_at', Carbon::today());
+                    });
+            })
+            ->sum('amount');
 
         // Daily Target: 5,000 ج.م or scaled to monthly revenue
         $dailyTarget = 5000;
@@ -198,12 +205,16 @@ class DashboardController extends Controller
 
         $dailyIncomeRate = $dailyTarget > 0 ? min(100, round(($todayRevenue / $dailyTarget) * 100)) : 0;
 
-        // Weekly Income & Revenue (تحصيلات الأسبوع الفعلية)
+        // Weekly Income & Revenue (تحصيلات الأسبوع الفعلية من سجل الحسابات)
         $startOfWeek = Carbon::now()->startOfWeek(Carbon::SATURDAY);
-        $weeklyRevenue = (float) Payment::where(function ($q) use ($startOfWeek) {
-            $q->where('payment_date', '>=', $startOfWeek)
-              ->orWhere('created_at', '>=', $startOfWeek);
-        })->sum('amount');
+        $weeklyRevenue = (float) FinancialTransaction::where('type', 'revenue')
+            ->where(function ($q) use ($startOfWeek) {
+                $q->whereDate('transaction_date', '>=', $startOfWeek->toDateString())
+                    ->orWhere(function ($q2) use ($startOfWeek) {
+                        $q2->whereNull('transaction_date')->where('created_at', '>=', $startOfWeek);
+                    });
+            })
+            ->sum('amount');
 
         // Weekly Target: 25,000 ج.م or scaled
         $weeklyTarget = 25000;
@@ -217,7 +228,7 @@ class DashboardController extends Controller
         $hasDailyDeadline = Schema::hasColumn('tasks', 'daily_delivery_deadline');
         if ($hasDailyDeadline) {
             $totalDailyTasks = Task::whereNotNull('daily_delivery_deadline')->count();
-            $completedDailyTasks = Task::whereNotNull('daily_delivery_deadline')->where('status', 'completed')->count();
+            $completedDailyTasks = Task::whereNotNull('daily_delivery_deadline')->whereIn('status', $completedKeys)->count();
             if ($totalDailyTasks > 0) {
                 $dailyCompletionRate = round(($completedDailyTasks / $totalDailyTasks) * 100);
             } else {
@@ -229,21 +240,22 @@ class DashboardController extends Controller
 
         // Department Task Distribution (باند توزيع المهام حسب القسم)
         $departmentDistribution = [
-            'video' => Task::where('department', 'video')->count(),
+            'video' => Task::whereIn('department', ['video', 'editing'])->count(),
             'design' => Task::where('department', 'design')->count(),
             'marketing' => Task::where('department', 'marketing')->count(),
             'content' => Task::where('department', 'content')->count(),
-            'dev' => Task::where('department', 'management')->count() ?: 3,
-            'other' => Task::whereNull('department')->count() ?: 2,
+            'dev' => Task::where('department', 'management')->count(),
+            'other' => Task::whereNotIn('department', ['video', 'editing', 'design', 'marketing', 'content', 'management'])->orWhereNull('department')->count(),
         ];
         $totalDeptTasks = array_sum($departmentDistribution) ?: 1;
 
         // Employee Task Distribution (باند توزيع المهام حسب الموظف)
-        $employeesWorkload = \App\Models\User::where('is_active', true)
+        $activeStatusKeys = array_merge($inProgressKeys, $pendingKeys);
+        $employeesWorkload = User::where('is_active', true)
             ->withCount([
                 'tasks',
-                'tasks as completed_count' => fn($q) => $q->where('status', 'completed'),
-                'tasks as active_count' => fn($q) => $q->whereIn('status', ['in_progress', 'not_started'])
+                'tasks as completed_count' => fn ($q) => $q->whereIn('status', $completedKeys),
+                'tasks as active_count' => fn ($q) => $q->whereIn('status', $activeStatusKeys),
             ])
             ->take(8)
             ->get();
@@ -256,7 +268,7 @@ class DashboardController extends Controller
 
         // Today's urgent/active tasks
         $urgentQuery = Task::with(['assignee', 'client', 'project'])
-            ->whereIn('status', ['in_progress', 'not_started']);
+            ->whereIn('status', $activeStatusKeys);
         if ($hasDeliveryDeadline) {
             $urgentQuery->orderBy('delivery_deadline', 'asc');
         } else {

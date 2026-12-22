@@ -34,8 +34,8 @@ class ContentPlan extends Model
     ];
 
     protected $casts = [
-        'publish_date' => 'date',
-        'client_delivery_deadline' => 'date',
+        'publish_date' => 'date:Y-m-d',
+        'client_delivery_deadline' => 'date:Y-m-d',
         'published_at' => 'datetime',
         'platforms' => 'array',
         'is_published' => 'boolean',

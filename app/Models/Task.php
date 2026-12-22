@@ -45,7 +45,7 @@ class Task extends Model
     ];
 
     protected $casts = [
-        'delivery_deadline' => 'date',
+        'delivery_deadline' => 'date:Y-m-d',
         'completed_at' => 'datetime',
         'photographer_accepted_at' => 'datetime',
         'photographer_arrived_at' => 'datetime',
@@ -259,18 +259,85 @@ class Task extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    public static function getCompletedStatusKeys(): array
+    {
+        $keys = [self::STATUS_COMPLETED];
+        foreach (self::getStatuses() as $k => $st) {
+            $name = mb_strtolower($st['name'] ?? '');
+            if (str_contains($name, 'مكتمل') || str_contains($name, 'تم التسليم') || str_contains($name, 'منتهي') || str_contains($name, 'done') || str_contains($name, 'complet')) {
+                $keys[] = $k;
+            }
+        }
+
+        return array_values(array_unique($keys));
+    }
+
+    public static function getInProgressStatusKeys(): array
+    {
+        $keys = [self::STATUS_IN_PROGRESS];
+        foreach (self::getStatuses() as $k => $st) {
+            $name = mb_strtolower($st['name'] ?? '');
+            if (str_contains($name, 'جاري') || str_contains($name, 'قيد') || str_contains($name, 'progress')) {
+                $keys[] = $k;
+            }
+        }
+
+        return array_values(array_unique($keys));
+    }
+
+    public static function getCancelledStatusKeys(): array
+    {
+        $keys = [self::STATUS_CANCELLED];
+        foreach (self::getStatuses() as $k => $st) {
+            $name = mb_strtolower($st['name'] ?? '');
+            if (str_contains($name, 'إلغاء') || str_contains($name, 'الغاء') || str_contains($name, 'ملغي') || str_contains($name, 'cancel')) {
+                $keys[] = $k;
+            }
+        }
+
+        return array_values(array_unique($keys));
+    }
+
+    public static function getPendingStatusKeys(): array
+    {
+        $completed = self::getCompletedStatusKeys();
+        $inProgress = self::getInProgressStatusKeys();
+        $cancelled = self::getCancelledStatusKeys();
+        $keys = [self::STATUS_NOT_STARTED, self::STATUS_NOT_WORKED, self::STATUS_ON_LEAVE];
+        foreach (array_keys(self::getStatuses()) as $k) {
+            if (! in_array($k, $completed, true) && ! in_array($k, $inProgress, true) && ! in_array($k, $cancelled, true)) {
+                $keys[] = $k;
+            }
+        }
+
+        return array_values(array_unique($keys));
+    }
+
+    public function isCompletedStatus(): bool
+    {
+        return in_array($this->status, self::getCompletedStatusKeys(), true);
+    }
+
     public function getStatusLabelAttribute(): string
     {
         $statuses = self::getStatuses();
+        if (isset($statuses[$this->status]['name'])) {
+            return $statuses[$this->status]['name'];
+        }
+        $defaults = self::getDefaultStatuses();
 
-        return $statuses[$this->status]['name'] ?? 'غير محدد';
+        return $defaults[$this->status]['name'] ?? ($this->status ?: 'غير محدد');
     }
 
     public function getStatusBadgeAttribute(): string
     {
         $statuses = self::getStatuses();
+        if (isset($statuses[$this->status]['badge'])) {
+            return $statuses[$this->status]['badge'];
+        }
+        $defaults = self::getDefaultStatuses();
 
-        return $statuses[$this->status]['badge'] ?? 'bg-gray-500/10 text-gray-400';
+        return $defaults[$this->status]['badge'] ?? 'bg-slate-500/20 text-slate-200 border-slate-400/40';
     }
 
     public function getDepartmentArabicAttribute(): string
@@ -288,7 +355,7 @@ class Task extends Model
      */
     public function getUrgencyInfoAttribute(): array
     {
-        if ($this->status === self::STATUS_COMPLETED) {
+        if ($this->isCompletedStatus()) {
             return [
                 'code' => 'completed',
                 'label' => 'تم التسليم بنجاح',

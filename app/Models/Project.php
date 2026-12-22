@@ -26,8 +26,8 @@ class Project extends Model
     ];
 
     protected $casts = [
-        'start_date' => 'date',
-        'deadline' => 'date',
+        'start_date' => 'date:Y-m-d',
+        'deadline' => 'date:Y-m-d',
         'total_budget' => 'decimal:2',
         'submitted_to_gm_at' => 'datetime',
     ];

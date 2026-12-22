@@ -122,7 +122,10 @@ class ProjectController extends Controller
         }
 
         $project->load(['client', 'contentCreator', 'tasks.assignee', 'payments', 'expenses', 'installments']);
-        $employees = User::where('is_active', true)->where('role', 'employee')->get();
+        $employees = User::where('is_active', true)
+            ->whereIn('role', [User::ROLE_EMPLOYEE, User::ROLE_CONTENT_CREATOR, User::ROLE_MANAGER])
+            ->orderBy('name')
+            ->get();
         $contentCreators = User::whereIn('role', [User::ROLE_CONTENT_CREATOR, User::ROLE_MANAGER])->get();
 
         return view('projects.show', compact('project', 'employees', 'contentCreators', 'user'));

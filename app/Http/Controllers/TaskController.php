@@ -132,8 +132,11 @@ class TaskController extends Controller
         $uploadSummary = Task::formatDataSizeSummary($totalUploadMb);
         $combinedSummary = Task::formatDataSizeSummary($totalDownloadMb + $totalUploadMb);
 
-        // Assignable employees
-        $employees = User::where('is_active', true)->where('role', 'employee')->get();
+        // Assignable team members (employees, content creators, and department managers)
+        $employees = User::where('is_active', true)
+            ->whereIn('role', [User::ROLE_EMPLOYEE, User::ROLE_CONTENT_CREATOR, User::ROLE_MANAGER])
+            ->orderBy('name')
+            ->get();
         $clients = Client::orderBy('name')->get();
 
         // Filter projects by Content Creator isolation
@@ -221,7 +224,7 @@ class TaskController extends Controller
 
         $validated['created_by'] = $user->id;
 
-        if ($validated['status'] === Task::STATUS_COMPLETED) {
+        if (in_array($validated['status'], Task::getCompletedStatusKeys(), true)) {
             $validated['completed_at'] = Carbon::now();
         }
 
@@ -310,9 +313,12 @@ class TaskController extends Controller
         unset($validated['download_size_value'], $validated['download_size_unit'], $validated['upload_size_value'], $validated['upload_size_unit']);
 
         if (isset($validated['status'])) {
-            if ($validated['status'] === Task::STATUS_COMPLETED && $task->status !== Task::STATUS_COMPLETED) {
+            $completedKeys = Task::getCompletedStatusKeys();
+            $isNowCompleted = in_array($validated['status'], $completedKeys, true);
+            $wasCompleted = in_array($task->status, $completedKeys, true);
+            if ($isNowCompleted && ! $wasCompleted) {
                 $validated['completed_at'] = Carbon::now();
-            } elseif ($validated['status'] !== Task::STATUS_COMPLETED) {
+            } elseif (! $isNowCompleted) {
                 $validated['completed_at'] = null;
             }
         }
@@ -338,7 +344,7 @@ class TaskController extends Controller
             'status' => ['required', Rule::in($validStatuses)],
         ]);
 
-        $completedAt = $validated['status'] === Task::STATUS_COMPLETED ? Carbon::now() : null;
+        $completedAt = in_array($validated['status'], Task::getCompletedStatusKeys(), true) ? Carbon::now() : null;
 
         $task->update([
             'status' => $validated['status'],
@@ -374,10 +380,21 @@ class TaskController extends Controller
 
         \App\Support\DatabaseSchemaAligner::alignTasks();
 
+        $activeStatuses = array_keys(Task::getStatuses());
+        $completedStatusKey = Task::STATUS_COMPLETED;
+        if (! in_array($completedStatusKey, $activeStatuses, true)) {
+            foreach (Task::getCompletedStatusKeys() as $candidateKey) {
+                if (in_array($candidateKey, $activeStatuses, true)) {
+                    $completedStatusKey = $candidateKey;
+                    break;
+                }
+            }
+        }
+
         $updatePayload = [
             'delivery_link' => $validated['delivery_link'],
             'notes' => ($task->notes ?? '')."\n[تسليم بواسطة {$user->name} - ".Carbon::now()->format('Y-m-d H:i').']: '.($validated['notes'] ?? 'تم إرفاق رابط التسليم'),
-            'status' => Task::STATUS_COMPLETED,
+            'status' => $completedStatusKey,
             'completed_at' => Carbon::now(),
         ];
 

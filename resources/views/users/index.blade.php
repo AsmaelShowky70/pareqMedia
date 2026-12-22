@@ -39,8 +39,8 @@
                         </div>
                     </div>
                     
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ $u->isAdmin() ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : ($u->isManager() ? 'bg-blue-500/20 text-blue-300' : 'bg-purple-500/20 text-purple-300') }}">
-                        {{ $u->isAdmin() ? 'مدير عام' : ($u->isManager() ? 'مدير قسم' : 'موظف تشغيلي') }}
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ $u->isAdmin() ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : ($u->isContentCreator() ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40' : ($u->role === \App\Models\User::ROLE_MANAGER ? 'bg-blue-500/20 text-blue-300 border border-blue-500/40' : 'bg-purple-500/20 text-purple-300 border border-purple-500/40')) }}">
+                        {{ $u->role_name_arabic }}
                     </span>
                 </div>
 
