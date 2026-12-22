@@ -7,7 +7,6 @@ use App\Models\ClientInstallment;
 use App\Models\ContentPlan;
 use App\Models\FinancialTransaction;
 use App\Models\Inquiry;
-use App\Models\Payment;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\TreasuryAccount;
@@ -276,9 +275,11 @@ class DashboardController extends Controller
         }
         $urgentTasks = $urgentQuery->take(6)->get();
 
-        // Recent cashier transactions
-        $recentPayments = Payment::with(['client', 'cashier'])
-            ->latest()
+        // Recent revenue transactions (synced with /accounting)
+        $recentPayments = FinancialTransaction::with(['client', 'treasuryAccount'])
+            ->where('type', 'revenue')
+            ->latest('transaction_date')
+            ->latest('id')
             ->take(5)
             ->get();
 

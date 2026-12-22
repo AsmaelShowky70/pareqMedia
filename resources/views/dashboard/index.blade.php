@@ -838,13 +838,13 @@
                         @forelse($recentPayments as $payment)
                         <div class="p-2 sm:p-2.5 rounded-lg bg-brand-dark/40 border border-brand-border/50 flex items-center justify-between text-xs gap-2">
                             <div class="min-w-0">
-                                <div class="font-bold text-white truncate max-w-[130px] sm:max-w-[160px]">{{ $payment->client->name ?? 'عميل' }}</div>
-                                <div class="text-[9px] sm:text-[10px] text-brand-gold">{{ $payment->payment_method_arabic }}</div>
+                                <div class="font-bold text-white truncate max-w-[130px] sm:max-w-[160px]">{{ $payment->client?->name ?? ($payment->description ?: 'إيراد') }}</div>
+                                <div class="text-[9px] sm:text-[10px] text-brand-gold">{{ $payment->treasuryAccount?->name ?? ($payment->category_arabic ?? 'تحصيل مالي') }}</div>
                             </div>
                             <div class="text-left shrink-0">
                                 <div class="font-black text-xs sm:text-sm text-emerald-400">{{ number_format($payment->amount) }} ج.م</div>
-                                <a href="{{ route('cashier.receipt', $payment->id) }}" class="text-[9px] sm:text-[10px] text-gray-400 hover:text-white underline">
-                                    #{{ $payment->receipt_number }}
+                                <a href="{{ route('accounting.index') }}" class="text-[9px] sm:text-[10px] text-gray-400 hover:text-white underline">
+                                    #{{ $payment->transaction_number }}
                                 </a>
                             </div>
                         </div>
