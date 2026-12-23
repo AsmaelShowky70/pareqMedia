@@ -312,16 +312,23 @@ class TaskController extends Controller
         }
         unset($validated['download_size_value'], $validated['download_size_unit'], $validated['upload_size_value'], $validated['upload_size_unit']);
 
+        $completedKeys = Task::getCompletedStatusKeys();
+        $wasCompleted = in_array($task->status, $completedKeys, true);
+        $isNowCompleted = $wasCompleted;
         if (isset($validated['status'])) {
-            $completedKeys = Task::getCompletedStatusKeys();
             $isNowCompleted = in_array($validated['status'], $completedKeys, true);
-            $wasCompleted = in_array($task->status, $completedKeys, true);
             if ($isNowCompleted && ! $wasCompleted) {
                 $validated['completed_at'] = Carbon::now();
             } elseif (! $isNowCompleted) {
                 $validated['completed_at'] = null;
             }
         }
+
+        $previousDeliveryLink = trim((string) ($task->delivery_link ?? ''));
+        $newDeliveryLink = array_key_exists('delivery_link', $validated)
+            ? trim((string) ($validated['delivery_link'] ?? ''))
+            : $previousDeliveryLink;
+        $deliveryLinkAddedOrUpdated = $newDeliveryLink !== '' && $newDeliveryLink !== $previousDeliveryLink;
 
         \App\Support\DatabaseSchemaAligner::alignTasks();
         try {
@@ -333,23 +340,33 @@ class TaskController extends Controller
 
         $task->update($validated);
 
+        $this->notifyTaskCompletionOrDelivery($task->fresh(['project']), $user, $isNowCompleted && ! $wasCompleted, $deliveryLinkAddedOrUpdated);
+
         return back()->with('success', 'تم تحديث بيانات المهمة بنجاح.');
     }
 
     public function updateStatus(Request $request, Task $task)
     {
+        $user = Auth::user();
         $validStatuses = array_keys(Task::getStatuses());
 
         $validated = $request->validate([
             'status' => ['required', Rule::in($validStatuses)],
         ]);
 
-        $completedAt = in_array($validated['status'], Task::getCompletedStatusKeys(), true) ? Carbon::now() : null;
+        $completedKeys = Task::getCompletedStatusKeys();
+        $wasCompleted = in_array($task->status, $completedKeys, true);
+        $isNowCompleted = in_array($validated['status'], $completedKeys, true);
+        $completedAt = $isNowCompleted ? Carbon::now() : null;
 
         $task->update([
             'status' => $validated['status'],
             'completed_at' => $completedAt,
         ]);
+
+        if ($isNowCompleted && ! $wasCompleted) {
+            $this->notifyTaskCompletionOrDelivery($task->fresh(['project']), $user, true, false);
+        }
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -360,6 +377,64 @@ class TaskController extends Controller
         }
 
         return back()->with('success', "تم تغيير حالة المهمة إلى: {$task->status_label}");
+    }
+
+    /**
+     * Send GM & supervisor notifications whenever a non-admin team member
+     * (including Content Creators and Employees) marks a task completed or attaches a delivery link.
+     */
+    private function notifyTaskCompletionOrDelivery(Task $task, User $actor, bool $becameCompleted, bool $deliveryLinkChanged): void
+    {
+        if (! $becameCompleted && ! $deliveryLinkChanged) {
+            return;
+        }
+
+        $roleLabel = $actor->role_name_arabic;
+        $hasLink = ! empty($task->delivery_link);
+
+        if ($becameCompleted && $hasLink) {
+            $title = "تسليم وإنجاز مهمة من {$actor->name}";
+            $body = "قام {$roleLabel} {$actor->name} بتسليم المهمة [{$task->title}] وتحديث حالتها إلى مكتمل مع إرفاق رابط التسليم.";
+        } elseif ($becameCompleted) {
+            $title = "إنجاز مهمة من {$actor->name}";
+            $body = "قام {$roleLabel} {$actor->name} بتحديث حالة المهمة [{$task->title}] إلى ({$task->status_label}).";
+        } else {
+            $title = "إرفاق رابط تسليم من {$actor->name}";
+            $body = "قام {$roleLabel} {$actor->name} بإرفاق رابط تسليم للمهمة [{$task->title}].";
+        }
+
+        // Notify project Content Creator / task creator if different from actor and not an admin
+        $supervisorId = null;
+        if ($task->project && $task->project->content_creator_id && (int) $task->project->content_creator_id !== (int) $actor->id) {
+            $supervisorId = (int) $task->project->content_creator_id;
+        } elseif ($task->created_by && (int) $task->created_by !== (int) $actor->id) {
+            $creatorUser = User::find($task->created_by);
+            if ($creatorUser && ! $creatorUser->isAdmin()) {
+                $supervisorId = (int) $task->created_by;
+            }
+        }
+
+        if ($supervisorId) {
+            PlatformNotification::send(
+                $supervisorId,
+                'task_delivered',
+                $title,
+                $body,
+                'circle-check',
+                '/tasks'
+            );
+        }
+
+        // Always notify General Manager(s) when a non-admin completes or delivers a task
+        if (! $actor->isAdmin()) {
+            PlatformNotification::notifyGM(
+                'task_delivered',
+                $title,
+                $body,
+                'circle-check',
+                '/tasks'
+            );
+        }
     }
 
     public function deliver(Request $request, Task $task)

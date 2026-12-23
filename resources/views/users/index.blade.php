@@ -118,7 +118,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">الاسم الكامل <span class="text-red-400">*</span></label>
-                        <input type="text" name="name" required placeholder="مثال: أحمد عبد الله" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
+                        <input type="text" name="name" value="{{ old('name') }}" required placeholder="مثال: أحمد عبد الله" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
                     </div>
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">صورة الحساب الشخصية (اختياري)</label>
@@ -129,11 +129,11 @@
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">البريد الإلكتروني <span class="text-red-400">*</span></label>
-                        <input type="email" name="email" required placeholder="ahmed@pariqagency.com" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
+                        <input type="email" name="email" value="{{ old('email') }}" required placeholder="ahmed@pariqagency.com" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
                     </div>
                     <div>
-                        <label class="block font-bold text-gray-300 mb-1">كلمة المرور الأولية <span class="text-red-400">*</span></label>
-                        <input type="password" name="password" required value="password" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
+                        <label class="block font-bold text-gray-300 mb-1">كلمة المرور الأولية <span class="text-red-400">*</span> <span class="text-[10px] text-amber-300 font-normal">(6 أحرف أو أرقام على الأقل)</span></label>
+                        <input type="password" name="password" required minlength="6" value="password" placeholder="6 أحرف أو أرقام على الأقل" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
                     </div>
                 </div>
 
@@ -222,7 +222,7 @@
                     </div>
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">تغيير كلمة المرور (اتركه فارغاً للإبقاء عليها)</label>
-                        <input type="password" name="password" placeholder="كلمة مرور جديدة..." class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
+                        <input type="password" name="password" minlength="6" placeholder="6 أحرف أو أرقام على الأقل..." class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
                     </div>
                 </div>
 
