@@ -31,6 +31,21 @@ class FinancialTransaction extends Model
         'transaction_date' => 'date:Y-m-d',
     ];
 
+    /**
+     * Generate a collision-proof transaction number even after deletions.
+     */
+    public static function generateNextNumber(): string
+    {
+        $year = date('Y');
+        $seq = (int) (self::max('id') ?? 0) + 1;
+        do {
+            $candidate = sprintf('TXN-%s-%04d', $year, $seq);
+            $seq++;
+        } while (self::where('transaction_number', $candidate)->exists());
+
+        return $candidate;
+    }
+
     public function treasuryAccount()
     {
         return $this->belongsTo(TreasuryAccount::class);

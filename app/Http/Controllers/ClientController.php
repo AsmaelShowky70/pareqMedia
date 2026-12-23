@@ -184,6 +184,10 @@ class ClientController extends Controller
 
     public function store(Request $request)
     {
+        if (Auth::user()->isEmployee()) {
+            abort(403);
+        }
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'brand_name' => 'nullable|string|max:255',
@@ -211,6 +215,10 @@ class ClientController extends Controller
 
     public function update(Request $request, Client $client)
     {
+        if (Auth::user()->isEmployee()) {
+            abort(403);
+        }
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'brand_name' => 'nullable|string|max:255',
@@ -230,6 +238,10 @@ class ClientController extends Controller
 
     public function destroy(Client $client)
     {
+        if (Auth::user()->isEmployee()) {
+            abort(403);
+        }
+
         $client->delete();
 
         return back()->with('success', 'تم حذف العميل بنجاح.');
@@ -267,6 +279,10 @@ class ClientController extends Controller
 
     public function storeInstallment(Request $request, Client $client)
     {
+        if (Auth::user()->isEmployee()) {
+            abort(403);
+        }
+
         $validated = $request->validate([
             'title' => 'required|string|max:255',
             'amount' => 'required|numeric|min:1',
@@ -297,6 +313,10 @@ class ClientController extends Controller
 
     public function payInstallment(Request $request, ClientInstallment $installment)
     {
+        if (Auth::user()->isEmployee()) {
+            abort(403);
+        }
+
         $validated = $request->validate([
             'paid_amount' => 'required|numeric|min:1',
             'payment_method' => 'required|in:instapay,vodafone_cash,cash,bank_transfer,credit_card',
@@ -306,6 +326,8 @@ class ClientController extends Controller
         ]);
 
         DB::transaction(function () use ($validated, $installment) {
+            $clientName = $installment->client?->name ?? 'عميل';
+
             $installment->update([
                 'status' => 'paid',
                 'paid_amount' => $validated['paid_amount'],
@@ -314,10 +336,8 @@ class ClientController extends Controller
                 'notes' => ($installment->notes ?? '')."\n[سداد دفعة بتاريخ ".Carbon::now()->format('Y-m-d H:i').']: مرجع: '.($validated['transaction_reference'] ?? 'لا يوجد'),
             ]);
 
-            // Create Payment receipt
-            $year = date('Y');
-            $count = Payment::whereYear('created_at', $year)->count() + 1;
-            $receiptNumber = sprintf('REC-%s-%04d', $year, $count);
+            // Create collision-proof Payment receipt
+            $receiptNumber = Payment::generateNextReceiptNumber();
 
             DatabaseSchemaAligner::alignPayments();
 
@@ -344,36 +364,33 @@ class ClientController extends Controller
 
             Payment::create($paymentData);
 
-            // Update Treasury Account if specified
-            if (! empty($validated['treasury_account_id'])) {
-                $treasury = TreasuryAccount::find($validated['treasury_account_id']);
-                if ($treasury) {
-                    $treasury->increment('balance', $validated['paid_amount']);
+            // Always sync to FinancialTransaction (and update Treasury Account if specified or default active)
+            $treasury = ! empty($validated['treasury_account_id'])
+                ? TreasuryAccount::find($validated['treasury_account_id'])
+                : TreasuryAccount::where('is_active', true)->first();
 
-                    // Create Financial Transaction
-                    $txnCount = FinancialTransaction::whereYear('created_at', $year)->count() + 1;
-                    $txnNumber = sprintf('TXN-%s-%04d', $year, $txnCount);
-
-                    FinancialTransaction::create([
-                        'transaction_number' => $txnNumber,
-                        'treasury_account_id' => $treasury->id,
-                        'type' => 'revenue',
-                        'amount' => $validated['paid_amount'],
-                        'payment_method' => $validated['payment_method'],
-                        'client_id' => $installment->client_id,
-                        'project_id' => $installment->project_id,
-                        'created_by' => Auth::id(),
-                        'reference_number' => $validated['transaction_reference'] ?? null,
-                        'transaction_date' => Carbon::today(),
-                        'description' => "تحصيل دفعة مالية: {$installment->title} - عميل: {$installment->client->name}",
-                    ]);
-                }
+            if ($treasury) {
+                $treasury->increment('balance', $validated['paid_amount']);
             }
+
+            FinancialTransaction::create([
+                'transaction_number' => FinancialTransaction::generateNextNumber(),
+                'treasury_account_id' => $treasury?->id,
+                'type' => 'revenue',
+                'amount' => $validated['paid_amount'],
+                'payment_method' => $validated['payment_method'],
+                'client_id' => $installment->client_id,
+                'project_id' => $installment->project_id,
+                'created_by' => Auth::id(),
+                'reference_number' => $validated['transaction_reference'] ?? $receiptNumber,
+                'transaction_date' => Carbon::today(),
+                'description' => "تحصيل دفعة مالية: {$installment->title} - عميل: {$clientName}",
+            ]);
 
             // Notify General Manager
             PlatformNotification::notifyGM(
                 'installment_paid',
-                "تم تحصيل دفعة من العميل: {$installment->client->name}",
+                "تم تحصيل دفعة من العميل: {$clientName}",
                 "تم سداد الدفعة [{$installment->title}] بقيمة ".number_format($validated['paid_amount'], 2)." ج.م بنجاح عبر {$validated['payment_method']}",
                 'circle-check',
                 "/clients/{$installment->client_id}"
@@ -385,6 +402,10 @@ class ClientController extends Controller
 
     public function deleteInstallment(ClientInstallment $installment)
     {
+        if (Auth::user()->isEmployee()) {
+            abort(403);
+        }
+
         $installment->delete();
 
         return back()->with('success', 'تم حذف بند الدفعة بنجاح.');

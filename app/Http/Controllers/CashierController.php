@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Client;
+use App\Models\FinancialTransaction;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Project;
@@ -85,10 +86,8 @@ class CashierController extends Controller
             'project_id' => 'nullable|exists:projects,id',
         ]);
 
-        // Generate unique receipt number
-        $year = date('Y');
-        $count = Payment::whereYear('created_at', $year)->count() + 1;
-        $receiptNumber = sprintf('REC-%s-%04d', $year, $count);
+        // Generate collision-proof unique receipt number
+        $receiptNumber = Payment::generateNextReceiptNumber();
 
         // Ensure database schema matches and self-heals in production
         DatabaseSchemaAligner::alignPayments();
@@ -118,13 +117,30 @@ class CashierController extends Controller
 
         $payment = Payment::create($paymentData);
 
-        // Update active treasury balance directly so dashboard treasury reflects this payment immediately
+        // Update active treasury balance and sync to FinancialTransaction so /accounting and /dashboard stay in sync
         try {
             $mainTreasury = TreasuryAccount::where('is_active', true)->first();
             if ($mainTreasury) {
                 $mainTreasury->increment('balance', $payment->amount);
             }
-        } catch (\Throwable $e) {}
+
+            $clientModel = Client::find($validated['client_id']);
+            FinancialTransaction::create([
+                'transaction_number' => FinancialTransaction::generateNextNumber(),
+                'treasury_account_id' => $mainTreasury?->id,
+                'type' => 'revenue',
+                'amount' => $payment->amount,
+                'payment_method' => $validated['payment_method'],
+                'client_id' => $validated['client_id'],
+                'project_id' => $validated['project_id'] ?? null,
+                'created_by' => Auth::id(),
+                'reference_number' => $validated['transaction_reference'] ?? $payment->receipt_number,
+                'transaction_date' => now()->toDateString(),
+                'description' => 'تحصيل كاشير ('.$payment->receipt_number.') - '.($clientModel?->name ?? 'عميل').(! empty($validated['notes']) ? ' - '.$validated['notes'] : ''),
+            ]);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Cashier FinancialTransaction sync failed: '.$e->getMessage());
+        }
 
         // Check if there is an active invoice for this client to apply payment against
         $openInvoice = Invoice::where('client_id', $validated['client_id'])
@@ -156,6 +172,10 @@ class CashierController extends Controller
 
     public function quickCreateClient(Request $request)
     {
+        if (Auth::user()->isEmployee()) {
+            abort(403);
+        }
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'brand_name' => 'nullable|string|max:255',
@@ -173,6 +193,10 @@ class CashierController extends Controller
 
     public function receipt(Payment $payment)
     {
+        if (Auth::user()->isEmployee()) {
+            abort(403);
+        }
+
         $payment->load(['client', 'cashier', 'project', 'invoice']);
 
         return view('cashier.receipt', compact('payment'));
@@ -191,6 +215,10 @@ class CashierController extends Controller
 
     public function settlement(Request $request)
     {
+        if (Auth::user()->isEmployee()) {
+            abort(403);
+        }
+
         $date = $request->get('date', Carbon::today()->toDateString());
         $carbonDate = Carbon::parse($date);
 

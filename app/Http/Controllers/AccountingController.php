@@ -212,9 +212,7 @@ class AccountingController extends Controller
         ]);
 
         DB::transaction(function () use ($validated, $user) {
-            $year = date('Y');
-            $count = FinancialTransaction::whereYear('created_at', $year)->count() + 1;
-            $transactionNumber = sprintf('TXN-%s-%04d', $year, $count);
+            $transactionNumber = FinancialTransaction::generateNextNumber();
 
             $treasury = TreasuryAccount::findOrFail($validated['treasury_account_id']);
 
@@ -265,6 +263,10 @@ class AccountingController extends Controller
 
     public function storeTreasury(Request $request)
     {
+        if (Auth::user()->isEmployee()) {
+            abort(403);
+        }
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'type' => 'required|in:instapay,vodafone_cash,bank,cash',
@@ -280,6 +282,10 @@ class AccountingController extends Controller
 
     public function storeCategory(Request $request)
     {
+        if (Auth::user()->isEmployee()) {
+            abort(403);
+        }
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'type' => 'required|in:revenue,expense',

@@ -24,7 +24,7 @@ class Expense extends Model
 
     protected $casts = [
         'amount' => 'decimal:2',
-        'spent_at' => 'date',
+        'spent_at' => 'date:Y-m-d',
     ];
 
     public function project()

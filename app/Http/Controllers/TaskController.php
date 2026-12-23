@@ -444,6 +444,11 @@ class TaskController extends Controller
             abort(403);
         }
 
+        $rawLink = trim((string) $request->input('delivery_link', ''));
+        if ($rawLink !== '' && ! preg_match('/^https?:\/\//i', $rawLink)) {
+            $request->merge(['delivery_link' => 'https://'.$rawLink]);
+        }
+
         $validated = $request->validate([
             'delivery_link' => 'required|url',
             'notes' => 'nullable|string',
@@ -681,16 +686,32 @@ class TaskController extends Controller
             abort(403);
         }
 
+        $rawLink = trim((string) $request->input('delivery_link', ''));
+        if ($rawLink !== '' && ! preg_match('/^https?:\/\//i', $rawLink)) {
+            $request->merge(['delivery_link' => 'https://'.$rawLink]);
+        }
+
         $validated = $request->validate([
             'delivery_link' => 'required|url',
             'notes' => 'nullable|string',
         ]);
 
+        $activeStatuses = array_keys(Task::getStatuses());
+        $completedStatusKey = Task::STATUS_COMPLETED;
+        if (! in_array($completedStatusKey, $activeStatuses, true)) {
+            foreach (Task::getCompletedStatusKeys() as $candidateKey) {
+                if (in_array($candidateKey, $activeStatuses, true)) {
+                    $completedStatusKey = $candidateKey;
+                    break;
+                }
+            }
+        }
+
         $task->update([
             'delivery_link' => $validated['delivery_link'],
             'notes' => ($task->notes ?? '')."\n[تسليم مصور - ".Carbon::now()->format('Y-m-d H:i').']: '.($validated['notes'] ?? 'تم رفع وتسليم ملفات وماتريال جلسة التصوير'),
             'attendance_status' => 'shoot_completed',
-            'status' => Task::STATUS_COMPLETED,
+            'status' => $completedStatusKey,
             'completed_at' => Carbon::now(),
         ]);
 

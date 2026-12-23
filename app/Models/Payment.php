@@ -26,8 +26,23 @@ class Payment extends Model
 
     protected $casts = [
         'amount' => 'decimal:2',
-        'payment_date' => 'date',
+        'payment_date' => 'date:Y-m-d',
     ];
+
+    /**
+     * Generate a collision-proof receipt number even after deletions.
+     */
+    public static function generateNextReceiptNumber(): string
+    {
+        $year = date('Y');
+        $seq = (int) (self::max('id') ?? 0) + 1;
+        do {
+            $candidate = sprintf('REC-%s-%04d', $year, $seq);
+            $seq++;
+        } while (self::where('receipt_number', $candidate)->exists());
+
+        return $candidate;
+    }
 
     public function client()
     {

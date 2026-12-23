@@ -305,9 +305,13 @@
                         <!-- 4. Client & Project -->
                         <td class="py-3 px-4 whitespace-nowrap">
                             <div class="font-bold text-brand-gold">
+                                @if($plan->client)
                                 <a href="{{ route('clients.show', $plan->client_id) }}" class="hover:underline">
                                     {{ $plan->client->brand_name ?? $plan->client->name }}
                                 </a>
+                                @else
+                                <span class="text-gray-400">عميل غير محدد</span>
+                                @endif
                             </div>
                             @if($plan->project)
                                 <div class="text-[11px] text-gray-400">{{ Str::limit($plan->project->title, 25) }}</div>
@@ -489,11 +493,11 @@
                     <div class="space-y-1.5 flex-1 overflow-y-auto max-h-[140px]">
                         @foreach($dayPlans as $item)
                         @php $typeB = $item->type_badge; @endphp
-                        <div @click="openEditModal({{ json_encode($item) }})" 
+                        <div @click="openEditModal({{ \Illuminate\Support\Js::from($item) }})"
                              class="p-1.5 rounded-lg text-[10px] font-bold cursor-pointer transition-all border {{ $item->is_published ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300' : ($item->is_overdue ? 'bg-rose-500/15 border-rose-500/30 text-rose-300' : 'bg-brand-dark/90 border-brand-border text-gray-200 hover:border-brand-yellow') }}">
                             <div class="flex items-center justify-between">
                                 <span class="text-[9px] font-extrabold text-brand-gold truncate max-w-[80px]">
-                                    {{ $item->client->brand_name ?? $item->client->name }}
+                                    {{ $item->client?->brand_name ?? $item->client?->name ?? 'غير محدد' }}
                                 </span>
                                 <span class="text-[9px] text-gray-400">{{ $item->publish_time ?? '18:00' }}</span>
                             </div>
@@ -576,7 +580,7 @@
                     <h4 class="font-bold text-white text-sm mb-1.5">{{ $item->title }}</h4>
 
                     <div class="text-xs text-brand-gold font-semibold mb-2">
-                        {{ $item->client->brand_name ?? $item->client->name }}
+                        {{ $item->client?->brand_name ?? $item->client?->name ?? 'غير محدد' }}
                     </div>
 
                     <div class="pt-2 border-t border-brand-border/50 flex items-center justify-between text-[11px] text-gray-400">
@@ -587,7 +591,7 @@
                                 </a>
                             @endif
                             @if($item->caption)
-                                <button type="button" @click="copyCaption('{{ addslashes($item->caption) }}')" class="hover:text-white" title="نسخ الكابشن">
+                                <button type="button" @click="copyCaption({{ \Illuminate\Support\Js::from($item->caption) }})" class="hover:text-white" title="نسخ الكابشن">
                                     <i class="fa-regular fa-copy"></i>
                                 </button>
                             @endif

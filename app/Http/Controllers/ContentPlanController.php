@@ -269,12 +269,13 @@ class ContentPlanController extends Controller
 
         // Notify GM if created by Content Creator
         if ($user->isContentCreator()) {
+            $clientName = $plan->client?->name ?? 'عميل';
             PlatformNotification::notifyGM(
                 'content_plan_created',
                 'جدولة محتوى جديدة في خطة النشر',
-                "قام صانع المحتوى {$user->name} بإضافة منشور جديد '{$plan->title}' للعميل {$plan->client->name} مقرر نشره في {$plan->publish_date->format('Y-m-d')}.",
+                "قام صانع المحتوى {$user->name} بإضافة منشور جديد '{$plan->title}' للعميل {$clientName} مقرر نشره في ".($plan->publish_date?->format('Y-m-d') ?? '-').'.',
                 'calendar-plus',
-                route('content-plans.index', ['year' => $plan->publish_date->year, 'month' => $plan->publish_date->month, 'client_id' => $plan->client_id])
+                route('content-plans.index', ['year' => $plan->publish_date?->year ?? date('Y'), 'month' => $plan->publish_date?->month ?? date('m'), 'client_id' => $plan->client_id])
             );
         }
 
@@ -346,12 +347,13 @@ class ContentPlanController extends Controller
 
         // Notify GM if published by creator
         if ($contentPlan->is_published && $user->isContentCreator()) {
+            $clientName = $contentPlan->client?->name ?? 'عميل';
             PlatformNotification::notifyGM(
                 'content_published',
                 'تم نشر محتوى للعميل',
-                "قام صانع المحتوى {$user->name} بتأكيد نشر '{$contentPlan->title}' للعميل {$contentPlan->client->name}.",
+                "قام صانع المحتوى {$user->name} بتأكيد نشر '{$contentPlan->title}' للعميل {$clientName}.",
                 'circle-check',
-                route('content-plans.index', ['year' => $contentPlan->publish_date->year, 'month' => $contentPlan->publish_date->month, 'client_id' => $contentPlan->client_id])
+                route('content-plans.index', ['year' => $contentPlan->publish_date?->year ?? date('Y'), 'month' => $contentPlan->publish_date?->month ?? date('m'), 'client_id' => $contentPlan->client_id])
             );
         }
 
