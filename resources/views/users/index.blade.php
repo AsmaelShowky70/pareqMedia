@@ -5,7 +5,7 @@
 @section('page_subtitle', 'إضافة الموظفين، تحديد أقسامهم وأدوارهم، وتعيين كوتة اليومية لكل موظف')
 
 @section('content')
-<div class="space-y-6 pt-2" x-data="{ createModalOpen: false, editModalOpen: false, selectedUser: null }">
+<div class="space-y-6 pt-2" x-data="{ createModalOpen: false, editModalOpen: false, changePassword: false, selectedUser: null }">
 
     <!-- Top Action Bar -->
     <div class="flex items-center justify-between">
@@ -74,7 +74,7 @@
 
                 <div class="flex items-center gap-2">
                     @if(auth()->user()->isAdmin())
-                    <button @click="selectedUser = {{ json_encode($u) }}; editModalOpen = true;" 
+                    <button @click="selectedUser = {{ \Illuminate\Support\Js::from($u) }}; changePassword = false; editModalOpen = true;" 
                             class="px-2.5 py-1.5 rounded-xl bg-brand-purple hover:bg-brand-hover text-brand-gold hover:text-white border border-brand-border text-xs font-bold transition flex items-center gap-1.5" title="تعديل الصلاحيات واليومية">
                         <i class="fa-solid fa-user-pen text-xs"></i>
                         <span>تعديل</span>
@@ -133,7 +133,7 @@
                     </div>
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">كلمة المرور الأولية <span class="text-red-400">*</span> <span class="text-[10px] text-amber-300 font-normal">(6 أحرف أو أرقام على الأقل)</span></label>
-                        <input type="password" name="password" required minlength="6" value="password" placeholder="6 أحرف أو أرقام على الأقل" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
+                        <input type="password" name="password" required minlength="6" autocomplete="new-password" placeholder="6 أحرف أو أرقام على الأقل" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
                     </div>
                 </div>
 
@@ -221,8 +221,22 @@
                         <input type="email" name="email" x-bind:value="selectedUser ? selectedUser.email : ''" required class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
                     </div>
                     <div>
-                        <label class="block font-bold text-gray-300 mb-1">تغيير كلمة المرور (اتركه فارغاً للإبقاء عليها)</label>
-                        <input type="password" name="password" minlength="6" placeholder="6 أحرف أو أرقام على الأقل..." class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
+                        <label class="flex items-center justify-between font-bold text-gray-300 mb-1">
+                            <span>كلمة المرور</span>
+                            <label class="inline-flex items-center gap-1.5 text-[11px] text-amber-300 cursor-pointer font-bold">
+                                <input type="checkbox" name="change_password" value="1" x-model="changePassword" class="rounded bg-brand-purple border-brand-border text-brand-gold focus:ring-0">
+                                <span>تغيير كلمة المرور؟</span>
+                            </label>
+                        </label>
+                        <input type="hidden" name="change_password_guard" value="1">
+                        <template x-if="changePassword">
+                            <input type="password" name="password" required minlength="6" autocomplete="new-password" placeholder="أدخل كلمة المرور الجديدة (6 أحرف على الأقل)..." class="w-full px-3 py-2 bg-brand-purple border border-brand-gold rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
+                        </template>
+                        <template x-if="!changePassword">
+                            <div class="w-full px-3 py-2 bg-brand-purple/40 border border-brand-border/60 rounded-xl text-gray-400 text-[11px]">
+                                <i class="fa-solid fa-shield-halved text-emerald-400 ml-1"></i>محفوظة بدون تغيير (مؤمّنة ضد التعبئة التلقائية)
+                            </div>
+                        </template>
                     </div>
                 </div>
 

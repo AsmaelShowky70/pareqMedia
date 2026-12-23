@@ -100,9 +100,13 @@
                         <div class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-gray-400">
                             <i class="fa-solid fa-lock text-sm"></i>
                         </div>
-                        <input type="password" name="password" required 
-                               class="w-full pr-10 pl-4 py-3 bg-brand-purple/70 border border-brand-border rounded-xl text-white placeholder-gray-500 text-sm focus:outline-none focus:border-brand-gold focus:ring-1 focus:ring-brand-gold transition"
+                        <input id="login_password" type="password" name="password" required autocomplete="current-password"
+                               class="w-full pr-10 pl-10 py-3 bg-brand-purple/70 border border-brand-border rounded-xl text-white placeholder-gray-500 text-sm focus:outline-none focus:border-brand-gold focus:ring-1 focus:ring-brand-gold transition"
                                placeholder="••••••••">
+                        <button type="button" onclick="var p=document.getElementById('login_password'),i=this.querySelector('i');if(p.type==='password'){p.type='text';i.classList.replace('fa-eye','fa-eye-slash');}else{p.type='password';i.classList.replace('fa-eye-slash','fa-eye');}"
+                                class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-gray-400 hover:text-brand-gold transition" title="إظهار / إخفاء كلمة المرور">
+                            <i class="fa-solid fa-eye text-sm"></i>
+                        </button>
                     </div>
                 </div>
 

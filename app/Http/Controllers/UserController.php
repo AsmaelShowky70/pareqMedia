@@ -32,6 +32,8 @@ class UserController extends Controller
             abort(403, 'عفواً، إضافة موظفين جدد وتحديد صلاحياتهم مقتصرة فقط وحصرياً على صاحب المنصة المدير العام.');
         }
 
+        $request->merge(['email' => trim((string) $request->input('email'))]);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
@@ -76,6 +78,13 @@ class UserController extends Controller
     {
         if (! auth()->user()->isAdmin()) {
             abort(403, 'عفواً، تعديل بيانات وصلاحيات الموظفين مقتصرة فقط وحصرياً على صاحب المنصة المدير العام.');
+        }
+
+        $request->merge(['email' => trim((string) $request->input('email'))]);
+
+        // Prevent browser autofill from ever overwriting a user's password when the admin didn't explicitly opt in
+        if ($request->boolean('change_password_guard') && ! $request->boolean('change_password')) {
+            $request->merge(['password' => null]);
         }
 
         $validated = $request->validate([
