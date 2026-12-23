@@ -22,6 +22,10 @@ class TaskController extends Controller
         \App\Support\DatabaseSchemaAligner::alignSiteSettings();
 
         $user = Auth::user();
+        if ($user->isAccountant()) {
+            abort(403, 'صلاحية المحاسب المالي مقتصرة على لوحة الحسابات والكاشير والمصروفات.');
+        }
+
         $selectedYear = (int) $request->get('year', Carbon::now()->year);
         $selectedMonthParam = $request->get('month', (string) Carbon::now()->month);
         $selectedMonth = $selectedMonthParam === 'all' ? 'all' : max(1, min(12, (int) $selectedMonthParam));

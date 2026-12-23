@@ -39,7 +39,7 @@
                         </div>
                     </div>
                     
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ $u->isAdmin() ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : ($u->isContentCreator() ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40' : ($u->role === \App\Models\User::ROLE_MANAGER ? 'bg-blue-500/20 text-blue-300 border border-blue-500/40' : 'bg-purple-500/20 text-purple-300 border border-purple-500/40')) }}">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ $u->isAdmin() ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : ($u->isContentCreator() ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40' : ($u->isAccountant() ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : ($u->role === \App\Models\User::ROLE_MANAGER ? 'bg-blue-500/20 text-blue-300 border border-blue-500/40' : 'bg-purple-500/20 text-purple-300 border border-purple-500/40'))) }}">
                         {{ $u->role_name_arabic }}
                     </span>
                 </div>
@@ -153,6 +153,7 @@
                         <label class="block font-bold text-gray-300 mb-1">مستوى الصلاحية (Role) <span class="text-red-400">*</span></label>
                         <select name="role" required class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
                             <option value="employee">موظف تشغيلي (يرى مهامه الشخصية فقط - Privacy)</option>
+                            <option value="accountant">محاسب مالي (الكاشير + المحاسب المتكامل والرواتب فقط)</option>
                             <option value="content_creator">صانع محتوى (Content Creator - إدارة وتوزيع مشاريع وفريق معزول)</option>
                             <option value="manager">مدير قسم (إشراف ومتابعة القسم)</option>
                             <option value="admin">مدير عام / صاحب الشركة (صلاحيات كاملة 360)</option>
@@ -256,6 +257,7 @@
                         <label class="block font-bold text-gray-300 mb-1">مستوى الصلاحية (Role) <span class="text-red-400">*</span></label>
                         <select name="role" x-bind:value="selectedUser ? selectedUser.role : 'employee'" required class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
                             <option value="employee">موظف تشغيلي (يرى مهامه الشخصية فقط - Privacy)</option>
+                            <option value="accountant">محاسب مالي (الكاشير + المحاسب المتكامل والرواتب فقط)</option>
                             <option value="content_creator">صانع محتوى (Content Creator - إدارة وتوزيع مشاريع وفريق معزول)</option>
                             <option value="manager">مدير قسم (إشراف ومتابعة القسم)</option>
                             <option value="admin">مدير عام / صاحب الشركة (صلاحيات كاملة 360)</option>

@@ -17,8 +17,8 @@ class ProjectController extends Controller
     public function index(Request $request)
     {
         $user = Auth::user();
-        if ($user->isEmployee()) {
-            abort(403, 'غير مصرح للموظفين بالاطلاع على مشاريع الأقسام الأخرى.');
+        if ($user->isEmployee() || $user->isAccountant()) {
+            abort(403, 'غير مصرح لك بالاطلاع على المشروعات الكبرى.');
         }
 
         $selectedYear = (int) $request->get('year', Carbon::now()->year);
@@ -112,8 +112,8 @@ class ProjectController extends Controller
     public function show(Project $project)
     {
         $user = Auth::user();
-        if ($user->isEmployee()) {
-            abort(403, 'غير مصرح للموظفين بالاطلاع على تفاصيل المشاريع.');
+        if ($user->isEmployee() || $user->isAccountant()) {
+            abort(403, 'غير مصرح لك بالدخول إلى قسم المشروعات الكبرى.');
         }
 
         // Strict isolation authorization

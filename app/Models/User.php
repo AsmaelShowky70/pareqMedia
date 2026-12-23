@@ -16,6 +16,8 @@ class User extends Authenticatable
 
     public const ROLE_MANAGER = 'manager';
 
+    public const ROLE_ACCOUNTANT = 'accountant';
+
     public const ROLE_EMPLOYEE = 'employee';
 
     protected $fillable = [
@@ -63,6 +65,11 @@ class User extends Authenticatable
     public function isEmployee(): bool
     {
         return $this->role === self::ROLE_EMPLOYEE;
+    }
+
+    public function isAccountant(): bool
+    {
+        return $this->role === self::ROLE_ACCOUNTANT;
     }
 
     public function isPhotographer(): bool
@@ -126,6 +133,7 @@ class User extends Authenticatable
             self::ROLE_ADMIN => 'المدير العام (صاحب الشركة)',
             self::ROLE_CONTENT_CREATOR => 'صانع محتوى (مدير مشاريع)',
             self::ROLE_MANAGER => 'مدير قسم',
+            self::ROLE_ACCOUNTANT => 'محاسب مالي (الكاشير والحسابات)',
             self::ROLE_EMPLOYEE => 'موظف تشغيلي',
             default => 'عضو بالفريق',
         };

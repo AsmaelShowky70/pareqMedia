@@ -142,7 +142,7 @@
                 </div>
                 <div class="mt-2.5 pt-2 border-t border-brand-border/40 flex items-center justify-between text-xs text-gray-400">
                     <span>الصلاحية:</span>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ (Auth::user()?->isAdmin() ?? true) ? 'bg-amber-500/20 text-amber-300' : (Auth::user()?->isContentCreator() ? 'bg-blue-500/20 text-blue-300' : 'bg-purple-500/20 text-purple-300') }}">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {{ (Auth::user()?->isAdmin() ?? true) ? 'bg-amber-500/20 text-amber-300' : (Auth::user()?->isAccountant() ? 'bg-emerald-500/20 text-emerald-300' : (Auth::user()?->isContentCreator() ? 'bg-blue-500/20 text-blue-300' : 'bg-purple-500/20 text-purple-300')) }}">
                         {{ Auth::user()?->role_name_arabic ?? 'مدير النظام' }}
                     </span>
                 </div>
@@ -156,7 +156,7 @@
                 <a href="{{ route('dashboard') }}" 
                    class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all {{ request()->routeIs('dashboard') ? 'bg-gradient-to-l from-brand-amber to-brand-yellow text-brand-dark shadow-md font-bold' : 'text-gray-300 hover:bg-brand-hover hover:text-white' }}">
                     <i class="fa-solid fa-gauge-high w-5 text-center text-base"></i>
-                    <span>{{ Auth::user()->isEmployee() ? 'لوحة مهامي اليومية' : (Auth::user()->isContentCreator() ? 'لوحة إدارة فريقي' : 'لوحة التحكم الرئيسية') }}</span>
+                    <span>{{ Auth::user()->isEmployee() ? 'لوحة مهامي اليومية' : (Auth::user()->isAccountant() ? 'لوحة التحكم المالية' : (Auth::user()->isContentCreator() ? 'لوحة إدارة فريقي' : 'لوحة التحكم الرئيسية')) }}</span>
                 </a>
 
                 <!-- 2. For Employees: My Portfolio -->
@@ -168,7 +168,8 @@
                 </a>
                 @endif
 
-                <!-- 3. Tasks -->
+                <!-- 3. Tasks (Hidden for Accountant) -->
+                @if(!Auth::user()->isAccountant())
                 <a href="{{ route('tasks.index') }}" 
                    class="flex items-center justify-between px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all {{ request()->routeIs('tasks.*') ? 'bg-gradient-to-l from-brand-amber to-brand-yellow text-brand-dark shadow-md font-bold' : 'text-gray-300 hover:bg-brand-hover hover:text-white' }}">
                     <div class="flex items-center gap-3">
@@ -194,8 +195,10 @@
                     @endif
                 </a>
 
+                @endif
+
                 <!-- 4. Projects (Content Creator & Admin only) -->
-                @if(!Auth::user()->isEmployee())
+                @if(!Auth::user()->isEmployee() && !Auth::user()->isAccountant())
                 <a href="{{ route('projects.index') }}" 
                    class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all {{ request()->routeIs('projects.*') ? 'bg-gradient-to-l from-brand-amber to-brand-yellow text-brand-dark shadow-md font-bold' : 'text-gray-300 hover:bg-brand-hover hover:text-white' }}">
                     <i class="fa-solid fa-folder-tree w-5 text-center text-base"></i>
@@ -222,13 +225,13 @@
                 </a>
                 @endif
 
-                <!-- 6. Cashier & Detailed Accounting (Admin & Accounting only) -->
-                @if(Auth::user()->isAdmin() || Auth::user()->department === 'accounting')
+                <!-- 6. Cashier & Detailed Accounting (Admin & Accountant only) -->
+                @if(Auth::user()->isAdmin() || Auth::user()->isAccountant() || Auth::user()->department === 'accounting')
                 <div class="pt-3 px-3 pb-1 text-[11px] font-bold text-gray-400 uppercase tracking-wider">المالية والحسابات العامة</div>
 
                 <a href="{{ route('accounting.index') }}" 
-                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all border border-brand-border/60 {{ request()->routeIs('accounting.*') ? 'bg-gradient-to-l from-brand-amber to-brand-yellow text-brand-dark shadow-md font-bold' : 'text-gray-300 hover:bg-brand-hover hover:text-white' }}">
-                    <i class="fa-solid fa-scale-balanced w-5 text-center text-base text-brand-gold {{ request()->routeIs('accounting.*') ? '!text-brand-dark' : '' }}"></i>
+                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all border border-brand-border/60 {{ request()->routeIs('accounting.index') ? 'bg-gradient-to-l from-brand-amber to-brand-yellow text-brand-dark shadow-md font-bold' : 'text-gray-300 hover:bg-brand-hover hover:text-white' }}">
+                    <i class="fa-solid fa-scale-balanced w-5 text-center text-base text-brand-gold {{ request()->routeIs('accounting.index') ? '!text-brand-dark' : '' }}"></i>
                     <span>نظام الحسابات المتكامل</span>
                 </a>
 
@@ -240,6 +243,20 @@
                     </div>
                     <span class="text-[10px] bg-brand-yellow text-brand-dark font-black px-1.5 py-0.5 rounded shadow-sm">سريع</span>
                 </a>
+
+                @if(Auth::user()->isAccountant())
+                <a href="{{ route('expenses.index') }}"
+                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all {{ request()->routeIs('expenses.*') ? 'bg-gradient-to-l from-brand-amber to-brand-yellow text-brand-dark shadow-md font-bold' : 'text-gray-300 hover:bg-brand-hover hover:text-white' }}">
+                    <i class="fa-solid fa-money-bill-wave w-5 text-center text-base text-rose-400 {{ request()->routeIs('expenses.*') ? '!text-brand-dark' : '' }}"></i>
+                    <span>سجل المصروفات</span>
+                </a>
+
+                <a href="{{ route('accounting.reports') }}"
+                   class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all {{ request()->routeIs('accounting.reports') ? 'bg-gradient-to-l from-brand-amber to-brand-yellow text-brand-dark shadow-md font-bold' : 'text-gray-300 hover:bg-brand-hover hover:text-white' }}">
+                    <i class="fa-solid fa-chart-pie w-5 text-center text-base text-emerald-400 {{ request()->routeIs('accounting.reports') ? '!text-brand-dark' : '' }}"></i>
+                    <span>التقارير المالية</span>
+                </a>
+                @endif
                 @endif
 
                 <!-- 7. CMS (Admin only) -->
@@ -385,7 +402,7 @@
                         </div>
                     </div>
 
-                    @if(!Auth::user()->isEmployee())
+                    @if(Auth::user()->isAdmin() || Auth::user()->isAccountant() || Auth::user()->department === 'accounting')
                     <!-- Quick Cashier Shortcut -->
                     <a href="{{ route('cashier.index') }}" class="hidden sm:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-brand-yellow text-brand-dark font-black text-xs hover:bg-brand-gold transition shadow-md">
                         <i class="fa-solid fa-cash-register"></i>

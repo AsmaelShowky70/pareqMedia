@@ -23,8 +23,8 @@ class ClientController extends Controller
     public function index(Request $request)
     {
         $user = Auth::user();
-        if ($user->isEmployee()) {
-            abort(403, 'غير مصرح للموظفين بالدخول لسجل العملاء.');
+        if ($user->isEmployee() || $user->isAccountant()) {
+            abort(403, 'غير مصرح لك بالدخول لسجل العملاء.');
         }
 
         // 1. Month / Year Filter (supports 12-Month Bar: year + month=1..12|'all' OR legacy Y-m)
@@ -143,8 +143,8 @@ class ClientController extends Controller
 
     public function show(Request $request, Client $client)
     {
-        if (Auth::user()->isEmployee()) {
-            abort(403, 'غير مصرح للموظفين بالدخول لملفات العملاء.');
+        if (Auth::user()->isEmployee() || Auth::user()->isAccountant()) {
+            abort(403, 'غير مصرح لك بالدخول لملفات العملاء.');
         }
         $monthInput = $request->get('month', Carbon::now()->format('Y-m'));
         try {

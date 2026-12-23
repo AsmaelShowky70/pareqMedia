@@ -16,8 +16,8 @@ class PortfolioAdminController extends Controller
 {
     public function index()
     {
-        if (\Illuminate\Support\Facades\Auth::user()?->isEmployee()) {
-            abort(403, 'غير مصرح للموظفين بالدخول إلى إدارة محتوى الموقع.');
+        if (\Illuminate\Support\Facades\Auth::user()?->isEmployee() || \Illuminate\Support\Facades\Auth::user()?->isAccountant()) {
+            abort(403, 'غير مصرح لك بالدخول إلى إدارة محتوى الموقع.');
         }
 
         \App\Support\DatabaseSchemaAligner::align();

@@ -124,6 +124,82 @@ class DashboardController extends Controller
         }
 
         // =====================================================================
+        // 2.5 Accountant Dashboard (Dedicated Financial & Cashier Control Panel)
+        // =====================================================================
+        if ($user->isAccountant()) {
+            $totalRevenue = (float) FinancialTransaction::where('type', 'revenue')->sum('amount');
+            $totalExpenses = (float) FinancialTransaction::where('type', 'expense')->sum('amount');
+            $netProfit = $totalRevenue - $totalExpenses;
+
+            $treasuries = TreasuryAccount::where('is_active', true)->orderBy('id')->get();
+            $treasuryBalance = (float) $treasuries->sum('balance');
+
+            $todayRevenue = (float) FinancialTransaction::where('type', 'revenue')
+                ->where(function ($q) {
+                    $q->whereDate('transaction_date', Carbon::today())
+                        ->orWhere(function ($q2) {
+                            $q2->whereNull('transaction_date')->whereDate('created_at', Carbon::today());
+                        });
+                })
+                ->sum('amount');
+
+            $todayExpenses = (float) FinancialTransaction::where('type', 'expense')
+                ->where(function ($q) {
+                    $q->whereDate('transaction_date', Carbon::today())
+                        ->orWhere(function ($q2) {
+                            $q2->whereNull('transaction_date')->whereDate('created_at', Carbon::today());
+                        });
+                })
+                ->sum('amount');
+
+            $monthRevenue = (float) FinancialTransaction::where('type', 'revenue')
+                ->whereYear('transaction_date', Carbon::now()->year)
+                ->whereMonth('transaction_date', Carbon::now()->month)
+                ->sum('amount');
+
+            $monthExpenses = (float) FinancialTransaction::where('type', 'expense')
+                ->whereYear('transaction_date', Carbon::now()->year)
+                ->whereMonth('transaction_date', Carbon::now()->month)
+                ->sum('amount');
+
+            $monthNet = $monthRevenue - $monthExpenses;
+
+            $recentTransactions = FinancialTransaction::with(['treasuryAccount', 'category', 'client'])
+                ->latest('transaction_date')
+                ->latest('id')
+                ->take(10)
+                ->get();
+
+            $approachingInstallments = ClientInstallment::with(['client', 'project'])
+                ->where('status', 'pending')
+                ->where('due_date', '<=', Carbon::now()->addDays(7))
+                ->orderBy('due_date', 'asc')
+                ->take(8)
+                ->get();
+
+            $todayCashierCount = \App\Models\Payment::whereDate('created_at', Carbon::today())->count();
+            $todayCashierTotal = (float) \App\Models\Payment::whereDate('created_at', Carbon::today())->sum('amount');
+
+            return view('dashboard.accountant', compact(
+                'user',
+                'totalRevenue',
+                'totalExpenses',
+                'netProfit',
+                'treasuries',
+                'treasuryBalance',
+                'todayRevenue',
+                'todayExpenses',
+                'monthRevenue',
+                'monthExpenses',
+                'monthNet',
+                'recentTransactions',
+                'approachingInstallments',
+                'todayCashierCount',
+                'todayCashierTotal'
+            ));
+        }
+
+        // =====================================================================
         // 3. Admin / General Manager (صاحب الشركة / المدير العام) Full ERP Dashboard
         // =====================================================================
         $totalRevenue = (float) FinancialTransaction::where('type', 'revenue')->sum('amount');
