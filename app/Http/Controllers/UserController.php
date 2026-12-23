@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\SiteSetting;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -46,16 +47,7 @@ class UserController extends Controller
             'avatar_file' => 'nullable|image|mimes:jpeg,png,jpg,webp,gif|max:5120',
         ]);
 
-        if ($request->hasFile('avatar_file')) {
-            $file = $request->file('avatar_file');
-            $uploadPath = public_path('uploads/avatars');
-            if (! file_exists($uploadPath)) {
-                @mkdir($uploadPath, 0755, true);
-            }
-            $filename = time().'_'.Str::random(8).'.'.$file->getClientOriginalExtension();
-            $file->move($uploadPath, $filename);
-            $validated['avatar'] = '/uploads/avatars/'.$filename;
-        }
+        $avatarFile = $request->hasFile('avatar_file') ? $request->file('avatar_file') : null;
         unset($validated['avatar_file']);
 
         $validated['password'] = Hash::make($validated['password']);
@@ -69,7 +61,12 @@ class UserController extends Controller
             }
         } catch (\Throwable $e) {}
 
-        User::create($validated);
+        $newUser = User::create($validated);
+
+        if ($avatarFile) {
+            $avatarPath = $this->storeAvatarSafely($avatarFile, $newUser);
+            $newUser->update(['avatar' => $avatarPath]);
+        }
 
         return back()->with('success', 'تمت إضافة عضو الفريق الجديد وتحديد صلاحياته بنجاح.');
     }
@@ -101,14 +98,7 @@ class UserController extends Controller
         ]);
 
         if ($request->hasFile('avatar_file')) {
-            $file = $request->file('avatar_file');
-            $uploadPath = public_path('uploads/avatars');
-            if (! file_exists($uploadPath)) {
-                @mkdir($uploadPath, 0755, true);
-            }
-            $filename = time().'_'.Str::random(8).'.'.$file->getClientOriginalExtension();
-            $file->move($uploadPath, $filename);
-            $validated['avatar'] = '/uploads/avatars/'.$filename;
+            $validated['avatar'] = $this->storeAvatarSafely($request->file('avatar_file'), $user);
         }
         unset($validated['avatar_file']);
 
@@ -173,5 +163,84 @@ class UserController extends Controller
         });
 
         return back()->with('success', "تم حذف الموظف ({$name}) من فريق العمل مع الاحتفاظ بكل السجلات المالية والمهام التي أنشأها.");
+    }
+
+    /**
+     * Serve a user's avatar from DB backup (survives Hostinger Git redeploys) or local disk.
+     */
+    public function avatar(User $user)
+    {
+        $dataUri = SiteSetting::get("user_avatar_{$user->id}");
+        if (! empty($dataUri) && preg_match('/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/', $dataUri, $m)) {
+            $bytes = base64_decode($m[2], true);
+            if ($bytes !== false) {
+                return response($bytes, 200, [
+                    'Content-Type' => $m[1],
+                    'Cache-Control' => 'public, max-age=86400',
+                ]);
+            }
+        }
+
+        if (! empty($user->avatar)) {
+            $diskPath = public_path(ltrim($user->avatar, '/'));
+            if (is_file($diskPath)) {
+                return response()->file($diskPath, ['Cache-Control' => 'public, max-age=86400']);
+            }
+        }
+
+        abort(404);
+    }
+
+    /**
+     * Save uploaded avatar both to disk AND resized (max 256x256) into DB so Hostinger redeploys never wipe it.
+     */
+    private function storeAvatarSafely(\Illuminate\Http\UploadedFile $file, User $user): string
+    {
+        $mime = $file->getMimeType() ?: 'image/jpeg';
+        $rawBytes = @file_get_contents($file->getRealPath());
+
+        // Resize to max 256x256 JPEG when GD is available (keeps DB entry tiny ~10-20KB)
+        $storedMime = $mime;
+        $storedBytes = $rawBytes;
+        if ($rawBytes !== false && function_exists('imagecreatefromstring')) {
+            $src = @imagecreatefromstring($rawBytes);
+            if ($src !== false) {
+                $w = imagesx($src);
+                $h = imagesy($src);
+                $maxDim = 256;
+                if ($w > $maxDim || $h > $maxDim) {
+                    $scale = min($maxDim / $w, $maxDim / $h);
+                    $nw = max(1, (int) round($w * $scale));
+                    $nh = max(1, (int) round($h * $scale));
+                    $dst = imagecreatetruecolor($nw, $nh);
+                    imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
+                    imagedestroy($src);
+                    $src = $dst;
+                }
+                ob_start();
+                imagejpeg($src, null, 82);
+                $jpegBytes = ob_get_clean();
+                imagedestroy($src);
+                if (! empty($jpegBytes)) {
+                    $storedBytes = $jpegBytes;
+                    $storedMime = 'image/jpeg';
+                }
+            }
+        }
+
+        if (! empty($storedBytes)) {
+            \App\Support\DatabaseSchemaAligner::alignSiteSettings();
+            SiteSetting::set("user_avatar_{$user->id}", 'data:'.$storedMime.';base64,'.base64_encode($storedBytes));
+        }
+
+        $uploadPath = public_path('uploads/avatars');
+        if (! file_exists($uploadPath)) {
+            @mkdir($uploadPath, 0755, true);
+        }
+        $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+        $filename = time().'_'.Str::random(8).'.'.$ext;
+        $file->move($uploadPath, $filename);
+
+        return '/uploads/avatars/'.$filename;
     }
 }

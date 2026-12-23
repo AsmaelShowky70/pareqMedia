@@ -26,8 +26,8 @@
             <div class="space-y-3">
                 <div class="flex items-start justify-between gap-3">
                     <div class="flex items-center gap-3">
-                        @if(!empty($u->avatar))
-                        <img src="{{ asset(ltrim($u->avatar, '/')) }}" alt="{{ $u->name }}" class="w-12 h-12 rounded-xl object-cover border-2 border-brand-yellow/60 shadow">
+                        @if(!empty($u->avatar_url))
+                        <img src="{{ $u->avatar_url }}" alt="{{ $u->name }}" class="w-12 h-12 rounded-xl object-cover border-2 border-brand-yellow/60 shadow">
                         @else
                         <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-brand-amber to-brand-yellow text-brand-dark font-black flex items-center justify-center text-lg shadow">
                             {{ mb_substr($u->name, 0, 1) }}

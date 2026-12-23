@@ -127,6 +127,28 @@ class User extends Authenticatable
         return $this->hasMany(ContentPlan::class, 'content_creator_id');
     }
 
+    public function getAvatarUrlAttribute(): ?string
+    {
+        try {
+            if (! empty(SiteSetting::get("user_avatar_{$this->id}"))) {
+                return route('users.avatar', $this->id).'?v='.($this->updated_at?->timestamp ?? 1);
+            }
+        } catch (\Throwable $e) {
+        }
+
+        if (! empty($this->avatar)) {
+            if (str_starts_with($this->avatar, 'http://') || str_starts_with($this->avatar, 'https://') || str_starts_with($this->avatar, 'data:')) {
+                return $this->avatar;
+            }
+            $diskPath = public_path(ltrim($this->avatar, '/'));
+            if (is_file($diskPath)) {
+                return asset(ltrim($this->avatar, '/')).'?v='.($this->updated_at?->timestamp ?? 1);
+            }
+        }
+
+        return null;
+    }
+
     public function getRoleNameArabicAttribute(): string
     {
         return match ($this->role) {

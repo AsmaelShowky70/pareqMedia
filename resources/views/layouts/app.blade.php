@@ -128,8 +128,8 @@
             <!-- Current User Badge Summary -->
             <div class="p-4 mx-4 mt-4 rounded-xl bg-brand-card/70 border border-brand-border/60">
                 <div class="flex items-center gap-3">
-                    @if(!empty(Auth::user()?->avatar))
-                    <img src="{{ asset(ltrim(Auth::user()->avatar, '/')) }}" alt="{{ Auth::user()->name }}" class="w-10 h-10 rounded-lg object-cover border border-brand-yellow/60 shadow shrink-0">
+                    @if(!empty(Auth::user()?->avatar_url))
+                    <img src="{{ Auth::user()->avatar_url }}" alt="{{ Auth::user()->name }}" class="w-10 h-10 rounded-lg object-cover border border-brand-yellow/60 shadow shrink-0">
                     @else
                     <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-brand-amber to-brand-yellow text-brand-dark font-black flex items-center justify-center text-base shadow shrink-0">
                         {{ mb_substr(Auth::user()?->name ?? 'م', 0, 1) }}
@@ -412,8 +412,8 @@
 
                     <!-- User Pill -->
                     <div class="flex items-center gap-3 pl-2 pr-3 py-1.5 rounded-full bg-brand-card border border-brand-border">
-                        @if(!empty(Auth::user()->avatar))
-                        <img src="{{ asset(ltrim(Auth::user()->avatar, '/')) }}" alt="{{ Auth::user()->name }}" class="w-8 h-8 rounded-full object-cover border-2 border-brand-yellow/70 shadow shrink-0">
+                        @if(!empty(Auth::user()->avatar_url))
+                        <img src="{{ Auth::user()->avatar_url }}" alt="{{ Auth::user()->name }}" class="w-8 h-8 rounded-full object-cover border-2 border-brand-yellow/70 shadow shrink-0">
                         @else
                         <div class="w-8 h-8 rounded-full bg-gradient-to-br from-brand-amber to-brand-yellow text-brand-dark font-black flex items-center justify-center text-xs shrink-0">
                             {{ mb_substr(Auth::user()->name, 0, 1) }}

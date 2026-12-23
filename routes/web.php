@@ -180,5 +180,6 @@ Route::middleware('auth')->group(function () {
     Route::delete('/cms/team-members/{teamMember}', [PortfolioAdminController::class, 'destroyTeamMember'])->name('cms.team-members.destroy');
 
     // Users & Roles Management
+    Route::get('/users/{user}/avatar', [UserController::class, 'avatar'])->name('users.avatar');
     Route::resource('users', UserController::class)->except(['create', 'edit', 'show']);
 });

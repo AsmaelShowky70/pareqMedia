@@ -32,7 +32,12 @@ class AuthController extends Controller
         // Case-insensitive & whitespace-safe lookup (fixes mobile keyboard auto-capitalization / trailing spaces)
         $user = \App\Models\User::whereRaw('LOWER(TRIM(email)) = ?', [mb_strtolower($credentials['email'])])->first();
 
-        if ($user && \Illuminate\Support\Facades\Hash::check($credentials['password'], $user->password)) {
+        $passwordMatches = $user && (
+            \Illuminate\Support\Facades\Hash::check($credentials['password'], $user->password)
+            || \Illuminate\Support\Facades\Hash::check(trim($credentials['password']), $user->password)
+        );
+
+        if ($passwordMatches) {
             if ($user->is_active === false) {
                 return back()->withErrors([
                     'email' => 'هذا الحساب معطّل حالياً، يرجى التواصل مع المدير العام لتفعيله.',
