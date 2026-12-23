@@ -81,7 +81,7 @@
                     </button>
 
                     @if(!$u->isAdmin())
-                    <form action="{{ route('users.destroy', $u) }}" method="POST" onsubmit="return confirm('هل أنت متأكد من رغبتك في حذف الموظف ({{ $u->name }}) نهائياً من فريق العمل؟');" class="inline">
+                    <form action="{{ route('users.destroy', $u) }}" method="POST" onsubmit="return confirm({{ \Illuminate\Support\Js::from('هل أنت متأكد من رغبتك في حذف الموظف ('.$u->name.') من فريق العمل؟ سيتم الاحتفاظ بالسجلات المالية.') }});" class="inline">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="px-2.5 py-1.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 border border-red-500/30 text-xs font-bold transition flex items-center gap-1.5" title="حذف الموظف نهائياً">

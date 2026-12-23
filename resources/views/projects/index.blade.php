@@ -5,7 +5,7 @@
 @section('page_subtitle', 'توزيع المشروعات على صناع المحتوى ومتابعة مراحل الإنتاج والتسليم للمدير العام')
 
 @section('content')
-<div class="space-y-6 pt-2" x-data="{ createModalOpen: false, deliverModalOpen: false, optionsModalOpen: false, selectedProject: null }">
+<div class="space-y-6 pt-2" x-data="{ createModalOpen: {{ request()->boolean('new') && ! Auth::user()->isEmployee() ? 'true' : 'false' }}, deliverModalOpen: false, optionsModalOpen: false, selectedProject: null }">
 
     <!-- 12-MONTH BAR -->
     @include('partials.month-bar', [
@@ -160,7 +160,7 @@
                         </button>
                         @endif
                         @if(Auth::user()->isAdmin())
-                        <form method="POST" action="{{ route('projects.destroy', $project->id) }}" onsubmit="return confirm('هل أنت متأكد من حذف المشروع ({{ $project->title }})؟')" class="inline">
+                        <form method="POST" action="{{ route('projects.destroy', $project->id) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('هل أنت متأكد من حذف المشروع ('.$project->title.')؟') }})" class="inline">
                             @csrf
                             @method('DELETE')
                             <button type="submit" class="p-1.5 rounded-lg bg-brand-purple hover:bg-rose-500/20 text-gray-300 hover:text-rose-400 transition" title="حذف المشروع">

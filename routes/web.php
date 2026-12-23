@@ -95,14 +95,14 @@ Route::middleware('auth')->group(function () {
     // =========================================================================
     // Projects Engine & Content Creator Workflow (Delivery to GM)
     // =========================================================================
-    Route::resource('projects', ProjectController::class);
+    Route::resource('projects', ProjectController::class)->except(['create', 'edit']);
     Route::post('/projects/{project}/deliver-to-gm', [ProjectController::class, 'deliverToGM'])->name('projects.deliver-to-gm');
     Route::post('/projects/{project}/gm-decision', [ProjectController::class, 'gmDecision'])->name('projects.gm-decision');
 
     // =========================================================================
     // Clients CRM & Payment Installments
     // =========================================================================
-    Route::resource('clients', ClientController::class);
+    Route::resource('clients', ClientController::class)->except(['create', 'edit']);
     Route::post('/clients/{client}/installments', [ClientController::class, 'storeInstallment'])->name('clients.installments.store');
     Route::post('/installments/{installment}/pay', [ClientController::class, 'payInstallment'])->name('installments.pay');
     Route::delete('/installments/{installment}', [ClientController::class, 'deleteInstallment'])->name('installments.destroy');
@@ -180,5 +180,5 @@ Route::middleware('auth')->group(function () {
     Route::delete('/cms/team-members/{teamMember}', [PortfolioAdminController::class, 'destroyTeamMember'])->name('cms.team-members.destroy');
 
     // Users & Roles Management
-    Route::resource('users', UserController::class);
+    Route::resource('users', UserController::class)->except(['create', 'edit', 'show']);
 });

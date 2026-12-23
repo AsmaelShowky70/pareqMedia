@@ -315,6 +315,11 @@ class AccountingController extends Controller
             'reference_number' => 'nullable|string|max:100',
         ]);
 
+        // Transfers move money between two treasuries; editing them in place would corrupt both balances.
+        if ($transaction->type === 'transfer' || $validated['type'] === 'transfer') {
+            return back()->withErrors(['transfer' => 'لا يمكن تعديل قيود التحويل بين الخزائن حفاظاً على دقة الأرصدة. سجّل تحويلاً عكسياً ثم أضف تحويلاً جديداً بالقيمة الصحيحة.']);
+        }
+
         DB::transaction(function () use ($transaction, $validated) {
             // Reverse old balance effect
             $oldTreasury = TreasuryAccount::find($transaction->treasury_account_id);
@@ -344,6 +349,10 @@ class AccountingController extends Controller
     {
         if (Auth::user()->isEmployee()) {
             abort(403);
+        }
+
+        if ($transaction->type === 'transfer') {
+            return back()->withErrors(['transfer' => 'لا يمكن حذف قيد تحويل بين الخزائن تلقائياً حفاظاً على دقة الأرصدة. سجّل تحويلاً عكسياً بنفس القيمة.']);
         }
 
         DB::transaction(function () use ($transaction) {

@@ -14,11 +14,11 @@
             <span class="text-xs font-bold text-gray-300">إجراءات سريعة:</span>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-3 md:flex md:flex-wrap items-center gap-2">
-            <a href="{{ route('projects.create') }}" class="px-3 py-2 sm:py-1.5 rounded-xl bg-gradient-to-r from-brand-gold to-amber-500 hover:from-amber-500 hover:to-brand-gold text-brand-dark font-black text-xs shadow-md transition flex items-center justify-center gap-1.5 active:scale-95">
+            <a href="{{ route('projects.index', ['new' => 1]) }}" class="px-3 py-2 sm:py-1.5 rounded-xl bg-gradient-to-r from-brand-gold to-amber-500 hover:from-amber-500 hover:to-brand-gold text-brand-dark font-black text-xs shadow-md transition flex items-center justify-center gap-1.5 active:scale-95">
                 <i class="fa-solid fa-plus-circle"></i>
                 <span>مشروع جديد</span>
             </a>
-            <a href="{{ route('clients.create') }}" class="px-3 py-2 sm:py-1.5 rounded-xl bg-brand-purple hover:bg-brand-hover text-white font-bold text-xs border border-brand-border hover:border-brand-gold transition flex items-center justify-center gap-1.5 active:scale-95">
+            <a href="{{ route('clients.index', ['new' => 1]) }}" class="px-3 py-2 sm:py-1.5 rounded-xl bg-brand-purple hover:bg-brand-hover text-white font-bold text-xs border border-brand-border hover:border-brand-gold transition flex items-center justify-center gap-1.5 active:scale-95">
                 <i class="fa-solid fa-user-plus text-brand-gold"></i>
                 <span>إضافة عميل</span>
             </a>

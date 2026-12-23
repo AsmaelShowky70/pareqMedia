@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class UserController extends Controller
@@ -133,8 +135,34 @@ class UserController extends Controller
         }
 
         $name = $user->name;
-        $user->delete();
+        $actorId = (int) auth()->id();
 
-        return back()->with('success', "تم حذف الموظف ({$name}) نهائياً من فريق العمل بنجاح.");
+        // Payroll is accounting history: never delete it silently together with the employee. Offer deactivation instead.
+        if (Schema::hasTable('employee_payrolls') && DB::table('employee_payrolls')->where('user_id', $user->id)->exists()) {
+            return back()->with('error', "لا يمكن حذف ({$name}) لأن لديه سجلات رواتب محاسبية. يمكنك تعطيل حسابه من زر «تعديل» (إلغاء تفعيل الحساب) مع الاحتفاظ بالسجلات المالية.");
+        }
+
+        DB::transaction(function () use ($user, $actorId) {
+            // Database FKs use ON DELETE CASCADE for these columns: transfer ownership to the acting admin so that
+            // payments, accounting entries, expenses and tasks created by this user are NOT deleted with the account.
+            $ownership = [
+                'tasks' => 'created_by',
+                'payments' => 'cashier_user_id',
+                'financial_transactions' => 'created_by',
+                'expenses' => 'created_by',
+            ];
+            foreach ($ownership as $table => $column) {
+                if (Schema::hasTable($table) && Schema::hasColumn($table, $column)) {
+                    DB::table($table)->where($column, $user->id)->update([$column => $actorId]);
+                }
+            }
+            if (Schema::hasTable('payments') && Schema::hasColumn('payments', 'cashier_id')) {
+                DB::table('payments')->where('cashier_id', $user->id)->update(['cashier_id' => $actorId]);
+            }
+
+            $user->delete();
+        });
+
+        return back()->with('success', "تم حذف الموظف ({$name}) من فريق العمل مع الاحتفاظ بكل السجلات المالية والمهام التي أنشأها.");
     }
 }

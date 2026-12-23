@@ -5,7 +5,7 @@
 @section('page_subtitle', 'متابعة تجديدات التعاقد الشهرية، فلترة مهام كل شهر، وجدولة دفعات وأقساط العملاء')
 
 @section('content')
-<div class="space-y-6 pt-2" x-data="{ createModalOpen: false, editModalOpen: false, optionsModalOpen: false, selectedClient: null }">
+<div class="space-y-6 pt-2" x-data="{ createModalOpen: {{ request()->boolean('new') && ! Auth::user()->isEmployee() ? 'true' : 'false' }}, editModalOpen: false, optionsModalOpen: false, selectedClient: null }">
 
     <!-- 1. 12-MONTH BAR (تقسيم سجل العملاء والمهام على 12 شهر) -->
     @include('partials.month-bar', [
@@ -190,7 +190,7 @@
                             class="p-2 rounded-lg bg-brand-purple hover:bg-brand-hover text-gray-200 hover:text-brand-gold transition" title="تعديل العميل">
                         <i class="fa-solid fa-pen text-xs"></i>
                     </button>
-                    <form method="POST" action="{{ route('clients.destroy', $client->id) }}" onsubmit="return confirm('هل أنت متأكد من حذف العميل ({{ $client->name }}) نهائياً؟')" class="inline">
+                    <form method="POST" action="{{ route('clients.destroy', $client->id) }}" onsubmit="return confirm({{ \Illuminate\Support\Js::from('هل أنت متأكد من حذف العميل ('.$client->name.') نهائياً؟ سيتم حذف مشاريعه وفواتيره وأقساطه وخطط النشر الخاصة به.') }})" class="inline">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="p-2 rounded-lg bg-brand-purple hover:bg-rose-500/20 text-gray-300 hover:text-rose-400 transition" title="حذف العميل">
