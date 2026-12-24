@@ -422,7 +422,7 @@
             <!-- Brand Identity Logo (Clean, crisp logo with PARIQ AGENCY only, zero glow or glare) -->
             <a href="{{ route('home') }}" class="flex items-center gap-2.5 sm:gap-3 group relative py-1">
                 <div class="flex items-center justify-center">
-                    <img src="{{ asset('images/logo.png') }}" alt="PARIQ AGENCY" class="h-10 sm:h-12 w-auto object-contain transition-transform duration-300 group-hover:scale-105">
+                    <img src="{{ asset('images/logo.png') }}?v=2" alt="PARIQ AGENCY" class="h-10 sm:h-12 w-auto object-contain transition-transform duration-300 group-hover:scale-105">
                 </div>
                 <div class="flex flex-col text-right">
                     <span class="text-xs sm:text-sm font-black text-brand-orange tracking-widest font-mono uppercase">PARIQ AGENCY</span>
@@ -525,7 +525,7 @@
                 <!-- Brand Bio -->
                 <div class="space-y-4">
                     <div class="flex items-center gap-3">
-                        <img src="{{ asset('images/logo.png') }}" alt="بريق" class="h-10 w-auto object-contain">
+                        <img src="{{ asset('images/logo.png') }}?v=2" alt="بريق" class="h-10 w-auto object-contain">
                         <div>
                             <div class="text-xl font-black text-white">بريق <span class="text-[#FF9420]">للإعلام والتصميم</span></div>
                             <div class="text-[10px] text-[#FFBA70] font-bold">PARIQ CREATIVE AGENCY</div>

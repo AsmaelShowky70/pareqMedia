@@ -71,7 +71,38 @@ class TaskController extends Controller
         }
 
         if ($request->filled('status')) {
-            $baseQuery->where('status', $request->status);
+            $selectedStatus = (string) $request->status;
+            $matchedKeys = [$selectedStatus];
+
+            // Semantically match legacy + custom status keys (e.g. 'in_progress' + custom 'جاري العمل')
+            $inProgressKeys = Task::getInProgressStatusKeys();
+            $completedKeys = Task::getCompletedStatusKeys();
+            $cancelledKeys = Task::getCancelledStatusKeys();
+
+            if (in_array($selectedStatus, $inProgressKeys, true)) {
+                $matchedKeys = array_merge($matchedKeys, $inProgressKeys);
+            } elseif (in_array($selectedStatus, $completedKeys, true)) {
+                $matchedKeys = array_merge($matchedKeys, $completedKeys);
+            } elseif (in_array($selectedStatus, $cancelledKeys, true)) {
+                $matchedKeys = array_merge($matchedKeys, $cancelledKeys);
+            } else {
+                // Also match any default/custom status sharing the same Arabic label (e.g. 'لم يبدأ' / 'لم تبدأ')
+                $allStatuses = array_merge(Task::getDefaultStatuses(), Task::getStatuses());
+                $targetLabel = mb_strtolower(trim((string) ($allStatuses[$selectedStatus]['name'] ?? '')));
+                if ($targetLabel !== '') {
+                    foreach ($allStatuses as $sKey => $sMeta) {
+                        $lbl = mb_strtolower(trim((string) ($sMeta['name'] ?? '')));
+                        if ($lbl === $targetLabel
+                            || (str_contains($targetLabel, 'لم يبد') && str_contains($lbl, 'لم تبد'))
+                            || (str_contains($targetLabel, 'لم تبد') && str_contains($lbl, 'لم يبد'))
+                        ) {
+                            $matchedKeys[] = $sKey;
+                        }
+                    }
+                }
+            }
+
+            $baseQuery->whereIn('status', array_values(array_unique($matchedKeys)));
         }
 
         if ($request->filled('department') && ! $user->isEmployee()) {

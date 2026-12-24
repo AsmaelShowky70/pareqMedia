@@ -2497,10 +2497,27 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">القسم</label>
                         <input type="text" name="dept" placeholder="مثال: الإدارة العامة والإبداع" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-gray-300 mb-1">أيقونة الشارة (التخصص)</label>
+                        <select name="icon" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
+                            <option value="fa-solid fa-crown">👑 الإدارة والقيادة</option>
+                            <option value="fa-solid fa-video">🎬 تصوير فيديو (Videography)</option>
+                            <option value="fa-solid fa-camera">📷 تصوير فوتوغرافي</option>
+                            <option value="fa-solid fa-film">🎞️ مونتاج وبوست برودكشن</option>
+                            <option value="fa-solid fa-pen-nib">✒️ صناعة وكتابة محتوى</option>
+                            <option value="fa-solid fa-palette">🎨 تصميم جرافيك وهويات</option>
+                            <option value="fa-solid fa-bullhorn">📢 إعلانات ممولة وميديا باينج</option>
+                            <option value="fa-solid fa-chart-line">📈 تسويق وتحليل بيانات</option>
+                            <option value="fa-solid fa-code">💻 برمجة وتطوير</option>
+                            <option value="fa-solid fa-calculator">🧮 محاسبة ومالية</option>
+                            <option value="fa-solid fa-briefcase">💼 إدارة مشاريع</option>
+                            <option value="fa-solid fa-star">⭐ عضو فريق بريق</option>
+                        </select>
                     </div>
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">الترتيب في الصفحة</label>
@@ -2576,10 +2593,27 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">القسم</label>
                         <input type="text" name="dept" x-bind:value="selectedTeamMember ? selectedTeamMember.dept : ''" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-gray-300 mb-1">أيقونة الشارة (التخصص)</label>
+                        <select name="icon" x-bind:value="selectedTeamMember ? (selectedTeamMember.icon || 'fa-solid fa-star') : 'fa-solid fa-star'" class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white text-xs focus:outline-none focus:border-brand-gold">
+                            <option value="fa-solid fa-crown">👑 الإدارة والقيادة</option>
+                            <option value="fa-solid fa-video">🎬 تصوير فيديو (Videography)</option>
+                            <option value="fa-solid fa-camera">📷 تصوير فوتوغرافي</option>
+                            <option value="fa-solid fa-film">🎞️ مونتاج وبوست برودكشن</option>
+                            <option value="fa-solid fa-pen-nib">✒️ صناعة وكتابة محتوى</option>
+                            <option value="fa-solid fa-palette">🎨 تصميم جرافيك وهويات</option>
+                            <option value="fa-solid fa-bullhorn">📢 إعلانات ممولة وميديا باينج</option>
+                            <option value="fa-solid fa-chart-line">📈 تسويق وتحليل بيانات</option>
+                            <option value="fa-solid fa-code">💻 برمجة وتطوير</option>
+                            <option value="fa-solid fa-calculator">🧮 محاسبة ومالية</option>
+                            <option value="fa-solid fa-briefcase">💼 إدارة مشاريع</option>
+                            <option value="fa-solid fa-star">⭐ عضو فريق بريق</option>
+                        </select>
                     </div>
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">الترتيب في الصفحة</label>

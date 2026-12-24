@@ -1,5 +1,5 @@
-// Pariq ERP Progressive Web App (PWA) Service Worker v5
-const CACHE_NAME = 'pariq-erp-v5';
+// Pariq ERP Progressive Web App (PWA) Service Worker v6
+const CACHE_NAME = 'pariq-erp-v6';
 const PUSH_META_CACHE = 'pariq-push-meta';
 const STATIC_ASSETS = [
     '/manifest.json',
@@ -59,7 +59,10 @@ self.addEventListener('fetch', (event) => {
         url.pathname.startsWith('/projects') ||
         url.pathname.startsWith('/accounting') ||
         url.pathname.startsWith('/content-plans') ||
-        url.pathname.startsWith('/cms')
+        url.pathname.startsWith('/cms') ||
+        url.pathname.startsWith('/media/') ||
+        url.pathname.startsWith('/uploads/') ||
+        url.pathname.startsWith('/users/')
     ) {
         return;
     }

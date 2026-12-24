@@ -262,23 +262,10 @@ class MediaHelper
 
         $url = trim($url);
 
-        // Check if it's a drive_cache path or Google Drive / CDN link
+        // Route all Google Drive & drive_cache images through our self-healing /media/drive/{id} endpoint
+        // so Hostinger Git redeploys can NEVER break images even if public/uploads/drive_cache is wiped.
         $id = self::extractGoogleDriveId($url);
         if ($id) {
-            // If local cached file exists on disk AND is a valid image, use it directly:
-            $cacheDir = public_path('uploads/drive_cache');
-            $existing = glob($cacheDir . DIRECTORY_SEPARATOR . $id . '.*');
-            if (!empty($existing)) {
-                foreach ($existing as $cachedFile) {
-                    if (self::isCachedFileValid($cachedFile)) {
-                        return asset('uploads/drive_cache/' . basename($cachedFile));
-                    }
-                    // Self-heal corrupted cache file
-                    @unlink($cachedFile);
-                }
-            }
-
-            // Fallback to internal same-domain stream route (auto-downloads, validates, caches on disk, and streams HTTP 200)
             return url('/media/drive/' . $id);
         }
 
