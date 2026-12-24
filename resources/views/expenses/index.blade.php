@@ -150,6 +150,17 @@
                     </div>
                 </div>
 
+                <div>
+                    <label class="block font-bold text-amber-300 mb-1">الخزينة / الحساب المالي المنصرف منه <span class="text-red-400">*</span></label>
+                    <select name="treasury_account_id" required class="w-full px-3 py-2 bg-brand-purple border border-brand-yellow/50 rounded-xl text-white text-xs font-bold focus:outline-none focus:border-brand-gold">
+                        @forelse($treasuries as $tr)
+                        <option value="{{ $tr->id }}">{{ $tr->name }} ({{ number_format((float) $tr->balance, 0) }} ج.م)</option>
+                        @empty
+                        <option value="">لا توجد خزائن مفعّلة</option>
+                        @endforelse
+                    </select>
+                </div>
+
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">طريقة الدفع المنصرف بها</label>

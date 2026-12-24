@@ -154,6 +154,20 @@
                                    placeholder="0.00">
                         </div>
 
+                        <!-- Treasury / Wallet Selection (All Dynamic Treasuries from Accounting) -->
+                        <div class="md:col-span-2">
+                            <label class="block font-bold text-amber-300 mb-1">الخزينة / الحساب المالي (المحفظة المستلمة) <span class="text-red-400">*</span></label>
+                            <select name="treasury_account_id" required
+                                    @change="const t = $event.target.selectedOptions[0]?.dataset?.type; if (t) paymentMethod = (t === 'bank' ? 'bank_transfer' : t);"
+                                    class="w-full px-3 py-2.5 bg-brand-purple border border-brand-yellow/50 rounded-xl text-white text-xs font-bold focus:outline-none focus:border-brand-gold">
+                                @forelse($treasuries as $tr)
+                                <option value="{{ $tr->id }}" data-type="{{ $tr->type }}">{{ $tr->name }} ({{ number_format((float) $tr->balance, 0) }} ج.م)</option>
+                                @empty
+                                <option value="">لا توجد خزائن مفعّلة — أضف خزينة من نظام الحسابات</option>
+                                @endforelse
+                            </select>
+                        </div>
+
                         <!-- Payment Method -->
                         <div>
                             <label class="block font-bold text-gray-300 mb-1">طريقة الدفع المستلم بها <span class="text-red-400">*</span></label>

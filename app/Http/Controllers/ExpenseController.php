@@ -32,8 +32,9 @@ class ExpenseController extends Controller
         ];
 
         $projects = Project::where('status', 'in_progress')->get();
+        $treasuries = TreasuryAccount::where('is_active', true)->orderBy('id')->get();
 
-        return view('expenses.index', compact('expenses', 'totalExpenses', 'byCategory', 'projects'));
+        return view('expenses.index', compact('expenses', 'totalExpenses', 'byCategory', 'projects', 'treasuries'));
     }
 
     public function store(Request $request)
@@ -47,6 +48,7 @@ class ExpenseController extends Controller
             'category' => 'required|string',
             'amount' => 'required|numeric|min:0.1',
             'payment_method' => 'required|string',
+            'treasury_account_id' => 'nullable|exists:treasury_accounts,id',
             'project_id' => 'nullable|exists:projects,id',
             'spent_at' => 'required|date',
             'notes' => 'nullable|string',
@@ -54,6 +56,9 @@ class ExpenseController extends Controller
 
         $validated['created_by'] = Auth::id();
         $validated['expense_date'] = $validated['spent_at'];
+
+        $selectedTreasuryId = $validated['treasury_account_id'] ?? null;
+        unset($validated['treasury_account_id']);
 
         \App\Support\DatabaseSchemaAligner::alignExpenses();
         try {
@@ -65,15 +70,17 @@ class ExpenseController extends Controller
 
         $expense = Expense::create($validated);
 
-        // Sync to FinancialTransaction so /accounting and /dashboard reflect recorded expenses immediately
+        // Sync to FinancialTransaction and deduct from the EXACT selected treasury
         try {
-            $mainTreasury = TreasuryAccount::where('is_active', true)->first();
-            if ($mainTreasury) {
-                $mainTreasury->decrement('balance', $expense->amount);
+            $selectedTreasury = ! empty($selectedTreasuryId)
+                ? TreasuryAccount::find($selectedTreasuryId)
+                : TreasuryAccount::where('is_active', true)->first();
+            if ($selectedTreasury) {
+                $selectedTreasury->decrement('balance', $expense->amount);
             }
             FinancialTransaction::create([
                 'transaction_number' => FinancialTransaction::generateNextNumber(),
-                'treasury_account_id' => $mainTreasury?->id,
+                'treasury_account_id' => $selectedTreasury?->id,
                 'type' => 'expense',
                 'amount' => $expense->amount,
                 'payment_method' => $expense->payment_method,

@@ -45,6 +45,7 @@ class CashierController extends Controller
         $clients = Client::orderBy('name')->get();
         $projects = Project::where('status', 'in_progress')->get();
         $services = Service::where('is_active', true)->get();
+        $treasuries = TreasuryAccount::where('is_active', true)->orderBy('id')->get();
 
         // Quick POS Packages
         $quickPackages = [
@@ -67,6 +68,7 @@ class CashierController extends Controller
             'clients',
             'projects',
             'services',
+            'treasuries',
             'quickPackages'
         ));
     }
@@ -81,6 +83,7 @@ class CashierController extends Controller
             'amount' => 'required|numeric|min:1',
             'payment_type' => 'required|in:down_payment,milestone,final_clearance,quick_service',
             'payment_method' => 'required|in:instapay,vodafone_cash,cash,bank_transfer,credit_card',
+            'treasury_account_id' => 'nullable|exists:treasury_accounts,id',
             'transaction_reference' => 'nullable|string|max:100',
             'notes' => 'nullable|string',
             'project_id' => 'nullable|exists:projects,id',
@@ -117,17 +120,20 @@ class CashierController extends Controller
 
         $payment = Payment::create($paymentData);
 
-        // Update active treasury balance and sync to FinancialTransaction so /accounting and /dashboard stay in sync
+        // Update selected treasury balance and sync to FinancialTransaction so /accounting and /dashboard stay in sync
         try {
-            $mainTreasury = TreasuryAccount::where('is_active', true)->first();
-            if ($mainTreasury) {
-                $mainTreasury->increment('balance', $payment->amount);
+            $selectedTreasury = ! empty($validated['treasury_account_id'])
+                ? TreasuryAccount::find($validated['treasury_account_id'])
+                : TreasuryAccount::where('is_active', true)->first();
+
+            if ($selectedTreasury) {
+                $selectedTreasury->increment('balance', $payment->amount);
             }
 
             $clientModel = Client::find($validated['client_id']);
             FinancialTransaction::create([
                 'transaction_number' => FinancialTransaction::generateNextNumber(),
-                'treasury_account_id' => $mainTreasury?->id,
+                'treasury_account_id' => $selectedTreasury?->id,
                 'type' => 'revenue',
                 'amount' => $payment->amount,
                 'payment_method' => $validated['payment_method'],
