@@ -347,8 +347,9 @@ class TaskController extends Controller
         }
         unset($validated['download_size_value'], $validated['download_size_unit'], $validated['upload_size_value'], $validated['upload_size_unit']);
 
+        $previousStatus = $task->status;
         $completedKeys = Task::getCompletedStatusKeys();
-        $wasCompleted = in_array($task->status, $completedKeys, true);
+        $wasCompleted = in_array($previousStatus, $completedKeys, true);
         $isNowCompleted = $wasCompleted;
         if (isset($validated['status'])) {
             $isNowCompleted = in_array($validated['status'], $completedKeys, true);
@@ -375,7 +376,7 @@ class TaskController extends Controller
 
         $task->update($validated);
 
-        $this->notifyTaskCompletionOrDelivery($task->fresh(['project']), $user, $isNowCompleted && ! $wasCompleted, $deliveryLinkAddedOrUpdated);
+        $this->notifyTaskStatusOrDelivery($task->fresh(['project']), $user, $previousStatus, $deliveryLinkAddedOrUpdated);
 
         return back()->with('success', 'تم تحديث بيانات المهمة بنجاح.');
     }
@@ -389,8 +390,8 @@ class TaskController extends Controller
             'status' => ['required', Rule::in($validStatuses)],
         ]);
 
+        $previousStatus = $task->status;
         $completedKeys = Task::getCompletedStatusKeys();
-        $wasCompleted = in_array($task->status, $completedKeys, true);
         $isNowCompleted = in_array($validated['status'], $completedKeys, true);
         $completedAt = $isNowCompleted ? Carbon::now() : null;
 
@@ -399,9 +400,7 @@ class TaskController extends Controller
             'completed_at' => $completedAt,
         ]);
 
-        if ($isNowCompleted && ! $wasCompleted) {
-            $this->notifyTaskCompletionOrDelivery($task->fresh(['project']), $user, true, false);
-        }
+        $this->notifyTaskStatusOrDelivery($task->fresh(['project']), $user, $previousStatus, false);
 
         if ($request->wantsJson()) {
             return response()->json([
@@ -416,26 +415,48 @@ class TaskController extends Controller
 
     /**
      * Send GM & supervisor notifications whenever a non-admin team member
-     * (including Content Creators and Employees) marks a task completed or attaches a delivery link.
+     * starts working on a task (جاري العمل), changes its status, completes it, or attaches a delivery link.
      */
-    private function notifyTaskCompletionOrDelivery(Task $task, User $actor, bool $becameCompleted, bool $deliveryLinkChanged): void
+    private function notifyTaskStatusOrDelivery(Task $task, User $actor, ?string $previousStatus, bool $deliveryLinkChanged): void
     {
-        if (! $becameCompleted && ! $deliveryLinkChanged) {
+        $statusChanged = $previousStatus !== null && $previousStatus !== $task->status;
+        if (! $statusChanged && ! $deliveryLinkChanged) {
             return;
         }
+
+        $completedKeys = Task::getCompletedStatusKeys();
+        $inProgressKeys = Task::getInProgressStatusKeys();
+        $becameCompleted = $statusChanged && in_array($task->status, $completedKeys, true) && ! in_array($previousStatus, $completedKeys, true);
+        $becameInProgress = $statusChanged && in_array($task->status, $inProgressKeys, true) && ! in_array($previousStatus, $inProgressKeys, true);
 
         $roleLabel = $actor->role_name_arabic;
         $hasLink = ! empty($task->delivery_link);
 
         if ($becameCompleted && $hasLink) {
+            $type = 'task_delivered';
+            $icon = 'circle-check';
             $title = "تسليم وإنجاز مهمة من {$actor->name}";
-            $body = "قام {$roleLabel} {$actor->name} بتسليم المهمة [{$task->title}] وتحديث حالتها إلى مكتمل مع إرفاق رابط التسليم.";
+            $body = "قام {$roleLabel} {$actor->name} بتسليم المهمة [{$task->title}] وتحديث حالتها إلى ({$task->status_label}) مع إرفاق رابط التسليم.";
         } elseif ($becameCompleted) {
+            $type = 'task_delivered';
+            $icon = 'circle-check';
             $title = "إنجاز مهمة من {$actor->name}";
             $body = "قام {$roleLabel} {$actor->name} بتحديث حالة المهمة [{$task->title}] إلى ({$task->status_label}).";
-        } else {
+        } elseif ($becameInProgress) {
+            $type = 'task_started';
+            $icon = 'play';
+            $title = "بدء العمل على مهمة بواسطة {$actor->name}";
+            $body = "قام {$roleLabel} {$actor->name} ببدء العمل وتغيير حالة المهمة [{$task->title}] إلى ({$task->status_label}).";
+        } elseif ($deliveryLinkChanged) {
+            $type = 'task_delivered';
+            $icon = 'link';
             $title = "إرفاق رابط تسليم من {$actor->name}";
             $body = "قام {$roleLabel} {$actor->name} بإرفاق رابط تسليم للمهمة [{$task->title}].";
+        } else {
+            $type = 'task_status_changed';
+            $icon = 'arrows-rotate';
+            $title = "تغيير حالة مهمة بواسطة {$actor->name}";
+            $body = "قام {$roleLabel} {$actor->name} بتغيير حالة المهمة [{$task->title}] إلى ({$task->status_label}).";
         }
 
         // Notify project Content Creator / task creator if different from actor and not an admin
@@ -452,21 +473,21 @@ class TaskController extends Controller
         if ($supervisorId) {
             PlatformNotification::send(
                 $supervisorId,
-                'task_delivered',
+                $type,
                 $title,
                 $body,
-                'circle-check',
+                $icon,
                 '/tasks'
             );
         }
 
-        // Always notify General Manager(s) when a non-admin completes or delivers a task
+        // Always notify General Manager(s) when a non-admin updates/starts/delivers a task
         if (! $actor->isAdmin()) {
             PlatformNotification::notifyGM(
-                'task_delivered',
+                $type,
                 $title,
                 $body,
-                'circle-check',
+                $icon,
                 '/tasks'
             );
         }

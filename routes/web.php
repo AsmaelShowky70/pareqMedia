@@ -123,6 +123,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/cashier/payment', [CashierController::class, 'store'])->name('cashier.payment');
     Route::post('/cashier/quick-client', [CashierController::class, 'quickCreateClient'])->name('cashier.quick-client');
     Route::get('/cashier/receipt/{payment}', [CashierController::class, 'receipt'])->name('cashier.receipt');
+    Route::post('/cashier/receipt/{payment}/notify-whatsapp', [CashierController::class, 'notifyWhatsappSent'])->name('cashier.receipt.notify-whatsapp');
     Route::get('/cashier/settlement', [CashierController::class, 'settlement'])->name('cashier.settlement');
 
     // =========================================================================

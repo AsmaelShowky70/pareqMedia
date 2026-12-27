@@ -6,6 +6,7 @@ use App\Models\Client;
 use App\Models\FinancialTransaction;
 use App\Models\Invoice;
 use App\Models\Payment;
+use App\Models\PlatformNotification;
 use App\Models\Project;
 use App\Models\Service;
 use App\Models\TreasuryAccount;
@@ -172,6 +173,18 @@ class CashierController extends Controller
             }
         }
 
+        // Notify General Manager immediately when a Cashier payment is recorded
+        $actor = Auth::user();
+        $clientName = Client::find($validated['client_id'])?->name ?? 'عميل';
+        $treasuryName = isset($selectedTreasury) && $selectedTreasury ? $selectedTreasury->name : $payment->payment_method_arabic;
+        PlatformNotification::notifyGM(
+            'cashier_payment',
+            "تحصيل كاشير جديد: ".number_format((float) $payment->amount, 2).' ج.م',
+            "قام {$actor->role_name_arabic} {$actor->name} بتسجيل دفعة جديدة من العميل [{$clientName}] بقيمة ".number_format((float) $payment->amount, 2)." ج.م على خزينة ({$treasuryName}) — إيصال رقم {$payment->receipt_number}.",
+            'cash-register',
+            route('cashier.receipt', $payment->id)
+        );
+
         return redirect()->route('cashier.receipt', $payment->id)
             ->with('success', "تم تسجيل المعاملة بنجاح وتوليد إيصال القبض رقم: {$payment->receipt_number}");
     }
@@ -206,6 +219,27 @@ class CashierController extends Controller
         $payment->load(['client', 'cashier', 'project', 'invoice']);
 
         return view('cashier.receipt', compact('payment'));
+    }
+
+    public function notifyWhatsappSent(Payment $payment)
+    {
+        $user = Auth::user();
+        if ($user->isEmployee()) {
+            abort(403);
+        }
+
+        $payment->loadMissing('client');
+        $clientName = $payment->client?->name ?? 'العميل';
+
+        PlatformNotification::notifyGM(
+            'receipt_sent_whatsapp',
+            "إرسال فاتورة للعميل عبر واتساب ({$payment->receipt_number})",
+            "قام {$user->role_name_arabic} {$user->name} بإرسال الفاتورة وإيصال القبض رقم {$payment->receipt_number} بمبلغ ".number_format((float) $payment->amount, 2)." ج.م للعميل [{$clientName}] عبر واتساب.",
+            'paper-plane',
+            route('cashier.receipt', $payment->id)
+        );
+
+        return response()->json(['success' => true]);
     }
 
     public function publicReceipt($receiptNumber)

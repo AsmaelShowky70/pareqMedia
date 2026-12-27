@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Expense;
 use App\Models\FinancialTransaction;
+use App\Models\PlatformNotification;
 use App\Models\Project;
 use App\Models\TreasuryAccount;
 use Illuminate\Http\Request;
@@ -93,6 +94,16 @@ class ExpenseController extends Controller
             \Illuminate\Support\Facades\Log::warning('Expense FinancialTransaction sync failed: '.$e->getMessage());
         }
 
+        $actor = Auth::user();
+        $treasuryLabel = isset($selectedTreasury) && $selectedTreasury ? $selectedTreasury->name : $expense->payment_method;
+        PlatformNotification::notifyGM(
+            'expense_recorded',
+            'تسجيل مصروف جديد: '.number_format((float) $expense->amount, 2).' ج.م',
+            "قام {$actor->role_name_arabic} {$actor->name} بتسجيل مصروف [{$expense->title}] بقيمة ".number_format((float) $expense->amount, 2)." ج.م من خزينة ({$treasuryLabel}).",
+            'money-bill-wave',
+            '/expenses'
+        );
+
         return back()->with('success', 'تم تسجيل المصروف بنجاح.');
     }
 
@@ -102,7 +113,20 @@ class ExpenseController extends Controller
             abort(403);
         }
 
+        $actor = Auth::user();
+        $expTitle = $expense->title;
+        $expAmount = (float) $expense->amount;
         $expense->delete();
+
+        if (! $actor->isAdmin()) {
+            PlatformNotification::notifyGM(
+                'expense_deleted',
+                "حذف مصروف بواسطة {$actor->name}",
+                "قام {$actor->role_name_arabic} {$actor->name} بحذف مصروف [{$expTitle}] بقيمة ".number_format($expAmount, 2).' ج.م.',
+                'trash',
+                '/expenses'
+            );
+        }
 
         return back()->with('success', 'تم حذف بند المصروف بنجاح.');
     }

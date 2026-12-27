@@ -242,6 +242,19 @@
             const textEl = document.getElementById('btn-share-text');
             const originalText = textEl.innerHTML;
 
+            @auth
+            try {
+                fetch('{{ route('cashier.receipt.notify-whatsapp', $payment->id) }}', {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                        'Accept': 'application/json'
+                    },
+                    keepalive: true
+                }).catch(() => {});
+            } catch (e) {}
+            @endauth
+
             textEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin ml-1"></i> جارٍ تجهيز ملف PDF...';
             btn.disabled = true;
 

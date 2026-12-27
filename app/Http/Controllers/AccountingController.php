@@ -251,8 +251,8 @@ class AccountingController extends Controller
 
             PlatformNotification::notifyGM(
                 'accounting_entry',
-                "قيد محاسبي جديد: {$typeLabel}",
-                'تم تسجيل قيد بقيمة '.number_format($validated['amount'], 2)." ج.م عبر {$treasury->name} - {$validated['description']}",
+                "قيد محاسبي جديد ({$typeLabel}) بواسطة {$user->name}",
+                "قام {$user->role_name_arabic} {$user->name} بتسجيل قيد بقيمة ".number_format((float) $validated['amount'], 2)." ج.م عبر ({$treasury->name}) - {$validated['description']}",
                 'receipt',
                 '/accounting'
             );
@@ -342,6 +342,17 @@ class AccountingController extends Controller
             $transaction->update($validated);
         });
 
+        $actor = Auth::user();
+        if (! $actor->isAdmin()) {
+            PlatformNotification::notifyGM(
+                'accounting_entry',
+                "تعديل قيد محاسبي بواسطة {$actor->name}",
+                "قام {$actor->role_name_arabic} {$actor->name} بتعديل القيد رقم {$transaction->transaction_number} بمبلغ ".number_format((float) $validated['amount'], 2)." ج.م - {$validated['description']}.",
+                'pen-to-square',
+                '/accounting'
+            );
+        }
+
         return back()->with('success', 'تم تعديل القيد المحاسبي وتحديث رصيد الخزينة بدقة.');
     }
 
@@ -355,6 +366,11 @@ class AccountingController extends Controller
             return back()->withErrors(['transfer' => 'لا يمكن حذف قيد تحويل بين الخزائن تلقائياً حفاظاً على دقة الأرصدة. سجّل تحويلاً عكسياً بنفس القيمة.']);
         }
 
+        $actor = Auth::user();
+        $txnNum = $transaction->transaction_number;
+        $txnAmt = (float) $transaction->amount;
+        $txnDesc = $transaction->description;
+
         DB::transaction(function () use ($transaction) {
             $treasury = TreasuryAccount::find($transaction->treasury_account_id);
             if ($treasury) {
@@ -366,6 +382,16 @@ class AccountingController extends Controller
             }
             $transaction->delete();
         });
+
+        if (! $actor->isAdmin()) {
+            PlatformNotification::notifyGM(
+                'accounting_entry',
+                "حذف قيد محاسبي بواسطة {$actor->name}",
+                "قام {$actor->role_name_arabic} {$actor->name} بحذف القيد رقم {$txnNum} بمبلغ ".number_format($txnAmt, 2)." ج.م ({$txnDesc}).",
+                'trash',
+                '/accounting'
+            );
+        }
 
         return back()->with('success', 'تم حذف القيد المحاسبي وعكس أثره على رصيد الخزينة بنجاح.');
     }
@@ -467,6 +493,19 @@ class AccountingController extends Controller
                 'created_by' => Auth::id(),
             ]
         );
+
+        $actor = Auth::user();
+        if (! $actor->isAdmin()) {
+            $empName = User::find($validated['user_id'])?->name ?? 'موظف';
+            $statusAr = $validated['status'] === 'paid' ? 'تم الصرف' : 'قيد الانتظار';
+            PlatformNotification::notifyGM(
+                'payroll_updated',
+                "تحديث راتب ({$empName}) بواسطة {$actor->name}",
+                "قام {$actor->role_name_arabic} {$actor->name} بحفظ راتب [{$empName}] لشهر {$validated['month']}/{$validated['year']} بصافي ".number_format($net, 2)." ج.م ({$statusAr}).",
+                'money-check-dollar',
+                '/accounting'
+            );
+        }
 
         return back()->with('success', 'تم حفظ وتحديث راتب الموظف وحساب صافي المرتب الشهري والسنوي بنجاح.');
     }
