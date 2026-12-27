@@ -26,7 +26,9 @@
                     @if($client->service_package)
                     <span><i class="fa-solid fa-box text-brand-gold ml-1"></i>{{ $client->service_package }}</span>
                     @endif
+                    @if(Auth::user()->isAdmin() || Auth::user()->isAccountant())
                     <span class="text-emerald-400 font-bold"><i class="fa-solid fa-repeat ml-1"></i>التجديد الشهري: {{ number_format($client->monthly_retainer ?? 0, 2) }} ج.م</span>
+                    @endif
                 </div>
             </div>
 
@@ -41,15 +43,18 @@
                 </a>
                 @endif
 
+                @if(Auth::user()->isAdmin() || Auth::user()->isAccountant())
                 <button @click="addInstallmentModal = true" type="button" 
                         class="px-4 py-2 rounded-xl bg-brand-yellow hover:bg-brand-gold text-brand-dark font-black text-xs shadow transition flex items-center gap-1.5">
                     <i class="fa-solid fa-calendar-plus"></i>
                     <span>+ إضافة دفعة / قسط</span>
                 </button>
+                @endif
             </div>
         </div>
     </div>
 
+    @if(Auth::user()->isAdmin() || Auth::user()->isAccountant())
     <!-- Financial Stats for this client -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div class="p-4 rounded-xl bg-brand-card border border-brand-border">
@@ -124,6 +129,7 @@
             </table>
         </div>
     </div>
+    @endif
 
     <!-- 2. MONTHLY TASKS FOR THIS CLIENT (فلتر مهام هذا العميل شهرياً) -->
     <div class="bg-brand-card/90 border border-brand-border rounded-2xl p-5 shadow-lg space-y-4">

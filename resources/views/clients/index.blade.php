@@ -20,11 +20,13 @@
     ])
 
     <!-- Summary Retainer Stats -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+    <div class="grid grid-cols-1 {{ (Auth::user()->isAdmin() || Auth::user()->isAccountant()) ? 'sm:grid-cols-3' : 'sm:grid-cols-2' }} gap-3 text-xs">
+        @if(Auth::user()->isAdmin() || Auth::user()->isAccountant())
         <div class="p-3.5 rounded-2xl bg-brand-card/90 border border-brand-border flex items-center justify-between">
             <span class="text-gray-300 font-bold">إجمالي قيمة التجديد الشهري:</span>
             <span class="text-base font-black text-emerald-400">{{ number_format($totalMonthlyRetainers, 2) }} ج.م</span>
         </div>
+        @endif
         <div class="p-3.5 rounded-2xl bg-brand-card/90 border border-brand-border flex items-center justify-between">
             <span class="text-gray-300 font-bold">الفترة المحددة حالياً:</span>
             <span class="text-sm font-black text-white">{{ $selectedMonth === 'all' ? 'السنة كاملة ' . $selectedYear : (\App\Models\Task::getArabicMonths()[(int)$selectedMonth] ?? '') . ' ' . $selectedYear }}</span>
@@ -109,11 +111,13 @@
                     </span>
                 </div>
 
+                @if(Auth::user()->isAdmin() || Auth::user()->isAccountant())
                 <!-- Monthly Retainer Highlight -->
                 <div class="p-3 rounded-xl bg-brand-purple/60 border border-brand-border/60 flex items-center justify-between text-xs">
                     <span class="text-gray-300 font-bold">قيمة التعاقد الشهري:</span>
                     <span class="text-sm font-black text-emerald-400">{{ number_format($client->monthly_retainer ?? 0, 2) }} ج.م</span>
                 </div>
+                @endif
 
                 <!-- Contact & Country -->
                 <div class="space-y-1 text-xs text-gray-400">

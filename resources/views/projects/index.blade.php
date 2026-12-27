@@ -130,10 +130,12 @@
 
             <!-- Budget & Tasks Count Bar -->
             <div class="pt-3 border-t border-brand-border/60 space-y-3 text-xs">
+                @if(Auth::user()->isAdmin() || Auth::user()->isAccountant())
                 <div class="flex items-center justify-between">
                     <span class="text-gray-400">الميزانية الكلية:</span>
                     <span class="font-black text-white text-sm">{{ number_format($project->total_budget) }} ج.م</span>
                 </div>
+                @endif
 
                 <div class="flex items-center justify-between">
                     <span class="text-gray-400">المهام المسندة للموظفين:</span>
@@ -239,10 +241,14 @@
                             @endforeach
                         </select>
                     </div>
+                    @if(Auth::user()->isAdmin() || Auth::user()->isAccountant())
                     <div>
                         <label class="block font-bold text-gray-300 mb-1">الميزانية الكلية (ج.م) <span class="text-red-400">*</span></label>
                         <input type="number" step="0.01" name="total_budget" required class="w-full px-3 py-2 bg-brand-purple border border-brand-border rounded-xl text-white focus:outline-none focus:border-brand-gold" placeholder="مثال: 25000">
                     </div>
+                    @else
+                    <input type="hidden" name="total_budget" value="0">
+                    @endif
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">

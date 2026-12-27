@@ -248,8 +248,8 @@
                     </div>
 
                     @if($task->notes)
-                    <div class="p-2.5 rounded-xl bg-brand-purple/40 text-xs text-gray-300">
-                        <span class="font-bold text-white">ملاحظات: </span>{{ Str::limit($task->notes, 100) }}
+                    <div class="p-3 rounded-xl bg-brand-purple/40 border border-brand-border/40 text-xs text-gray-200 whitespace-pre-line break-words leading-relaxed">
+                        <span class="font-bold text-brand-gold block mb-1">ملاحظات الشغل:</span>{{ $task->notes }}
                     </div>
                     @endif
                 </div>

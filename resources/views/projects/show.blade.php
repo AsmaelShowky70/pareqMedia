@@ -91,7 +91,8 @@
         @endif
     </div>
 
-    <!-- Financial Breakdown for this Project -->
+    <!-- Financial Breakdown for this Project (Admin & Accountant ONLY) -->
+    @if(Auth::user()->isAdmin() || Auth::user()->isAccountant())
     <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
         <div class="p-4 rounded-xl bg-brand-card border border-brand-border">
             <div class="text-xs text-gray-400 font-bold">الميزانية المتفق عليها</div>
@@ -113,6 +114,7 @@
             </div>
         </div>
     </div>
+    @endif
 
     <!-- Project Tasks List (مهام المشروع وتوزيعها) -->
     <div class="bg-brand-card border border-brand-border rounded-2xl p-5 shadow-sm space-y-4">
@@ -164,7 +166,7 @@
                     </div>
 
                     @if($t->notes)
-                    <span class="text-gray-400 truncate max-w-xs">{{ $t->notes }}</span>
+                    <div class="text-gray-300 whitespace-pre-line break-words leading-relaxed mt-1">{{ $t->notes }}</div>
                     @endif
                 </div>
             </div>
