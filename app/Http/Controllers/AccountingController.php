@@ -471,9 +471,11 @@ class AccountingController extends Controller
         ]);
 
         $base = (float) $validated['base_salary'];
+        $workedDays = (int) $validated['worked_days'];
         $bonuses = (float) ($validated['bonuses'] ?? 0);
         $deductions = (float) ($validated['deductions'] ?? 0);
-        $net = max(0, round($base + $bonuses - $deductions, 2));
+        $earnedBase = $workedDays === 30 ? $base : round(($base / 30) * $workedDays, 2);
+        $net = max(0, round($earnedBase + $bonuses - $deductions, 2));
 
         EmployeePayroll::updateOrCreate(
             [

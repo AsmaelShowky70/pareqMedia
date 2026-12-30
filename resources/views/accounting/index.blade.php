@@ -293,7 +293,60 @@
     </div>
 
     <!-- 2.5 MONTHLY & ANNUAL EMPLOYEE PAYROLLS (الرواتب الشهرية للموظفين والمونتيرين + التجميع السنوي) -->
-    <div class="bg-gradient-to-br from-brand-card via-brand-purple/40 to-brand-card border border-brand-yellow/40 rounded-2xl p-5 shadow-xl space-y-5">
+    @php
+        $payrollInitRows = [];
+        foreach ($employees as $emp) {
+            $pRow = $monthlyPayrolls[$emp->id] ?? null;
+            $payrollInitRows[$emp->id] = [
+                'base' => $pRow ? (float) $pRow->base_salary : 0,
+                'days' => $pRow ? (int) $pRow->worked_days : 30,
+                'bonus' => $pRow ? (float) $pRow->bonuses : 0,
+                'ded' => $pRow ? (float) $pRow->deductions : 0,
+            ];
+        }
+    @endphp
+    <div class="bg-gradient-to-br from-brand-card via-brand-purple/40 to-brand-card border border-brand-yellow/40 rounded-2xl p-5 shadow-xl space-y-5"
+         x-data="{
+            rows: {{ \Illuminate\Support\Js::from($payrollInitRows) }},
+            rowEarnedBase(id) {
+                const r = this.rows[id] || { base: 0, days: 30 };
+                const base = parseFloat(r.base) || 0;
+                const days = Math.max(0, Math.min(31, parseInt(r.days, 10) || 0));
+                return days === 30 ? base : Math.round(((base / 30) * days) * 100) / 100;
+            },
+            rowAbsenceDiff(id) {
+                const r = this.rows[id] || { base: 0, days: 30 };
+                const base = parseFloat(r.base) || 0;
+                const days = Math.max(0, Math.min(31, parseInt(r.days, 10) || 0));
+                if (days >= 30 || base <= 0) return 0;
+                return Math.round((base - this.rowEarnedBase(id)) * 100) / 100;
+            },
+            rowNet(id) {
+                const r = this.rows[id] || { base: 0, days: 30, bonus: 0, ded: 0 };
+                const earned = this.rowEarnedBase(id);
+                const bonus = parseFloat(r.bonus) || 0;
+                const ded = parseFloat(r.ded) || 0;
+                return Math.max(0, Math.round((earned + bonus - ded) * 100) / 100);
+            },
+            get totalBase() {
+                return Object.values(this.rows).reduce((sum, r) => sum + (parseFloat(r.base) || 0), 0);
+            },
+            get totalDays() {
+                return Object.values(this.rows).reduce((sum, r) => sum + (Math.max(0, Math.min(31, parseInt(r.days, 10) || 0))), 0);
+            },
+            get totalBonuses() {
+                return Object.values(this.rows).reduce((sum, r) => sum + (parseFloat(r.bonus) || 0), 0);
+            },
+            get totalDeductions() {
+                return Object.values(this.rows).reduce((sum, r) => sum + (parseFloat(r.ded) || 0), 0);
+            },
+            get totalNet() {
+                return Object.keys(this.rows).reduce((sum, id) => sum + this.rowNet(id), 0);
+            },
+            fmt(v) {
+                return (parseFloat(v) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+         }">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-brand-border">
             <div class="flex items-center gap-3">
                 <div class="w-10 h-10 rounded-xl bg-brand-yellow/20 text-brand-gold flex items-center justify-center text-lg">
@@ -301,12 +354,12 @@
                 </div>
                 <div>
                     <h3 class="text-base font-black text-white">الرواتب الشهرية للموظفين والمونتيرين — شهر {{ $payrollMonthName }} {{ $selectedYear }}</h3>
-                    <p class="text-xs font-bold text-gray-300">سجّل الراتب الأساسي وأيام العمل والحوافز والخصومات لكل موظف مع حساب صافي الشهر والإجمالي السنوي تلقائياً</p>
+                    <p class="text-xs font-bold text-gray-300">سجّل الراتب الأساسي وأيام العمل (يُحتسب الغياب تلقائياً على أساس 30 يوماً) والحوافز والخصومات مع تجميع الأعمدة لحظياً</p>
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2 text-xs font-black">
                 <span class="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
-                    صافي شهر {{ $payrollMonthName }}: {{ number_format($monthPayrollSummary['net'], 2) }} ج.م
+                    صافي شهر {{ $payrollMonthName }}: <span x-text="fmt(totalNet)">{{ number_format($monthPayrollSummary['net'], 2) }}</span> ج.م
                 </span>
                 <span class="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-brand-gold">
                     إجمالي رواتب سنة {{ $selectedYear }}: {{ number_format($annualGrandTotals['net'], 2) }} ج.م
@@ -321,7 +374,7 @@
                     <tr class="border-b border-brand-border text-white bg-brand-purple/70 font-black">
                         <th class="py-3 px-2.5 whitespace-nowrap">الموظف / التخصص</th>
                         <th class="py-3 px-2.5 whitespace-nowrap">الراتب الأساسي (ج.م)</th>
-                        <th class="py-3 px-2.5 whitespace-nowrap">أيام العمل</th>
+                        <th class="py-3 px-2.5 whitespace-nowrap">أيام العمل (من 30)</th>
                         <th class="py-3 px-2.5 whitespace-nowrap text-emerald-300">الحوافز (+)</th>
                         <th class="py-3 px-2.5 whitespace-nowrap text-rose-300">الخصومات (-)</th>
                         <th class="py-3 px-2.5 whitespace-nowrap text-brand-gold">صافي المرتب للشهر</th>
@@ -334,19 +387,10 @@
                     @foreach($employees as $emp)
                     @php
                         $pRow = $monthlyPayrolls[$emp->id] ?? null;
-                        $initBase = $pRow ? (float) $pRow->base_salary : 0;
-                        $initDays = $pRow ? (int) $pRow->worked_days : 30;
-                        $initBonus = $pRow ? (float) $pRow->bonuses : 0;
-                        $initDed = $pRow ? (float) $pRow->deductions : 0;
                         $initStatus = $pRow ? $pRow->status : 'pending';
                         $initNotes = $pRow ? $pRow->notes : '';
                     @endphp
-                    <tr class="hover:bg-brand-hover/30 transition" x-data="{
-                        base: {{ $initBase }},
-                        bonus: {{ $initBonus }},
-                        ded: {{ $initDed }},
-                        get net() { return Math.max(0, (parseFloat(this.base)||0) + (parseFloat(this.bonus)||0) - (parseFloat(this.ded)||0)); }
-                    }">
+                    <tr class="hover:bg-brand-hover/30 transition">
                         <td class="py-2.5 px-2.5 whitespace-nowrap">
                             <div class="font-black text-white">{{ $emp->name }}</div>
                             <div class="text-[10px] text-brand-gold font-bold">{{ $emp->job_title }} • {{ $emp->department_name_arabic }}</div>
@@ -358,24 +402,26 @@
                                 <input type="hidden" name="year" value="{{ $selectedYear }}">
                                 <input type="hidden" name="month" value="{{ $payrollMonth }}">
                             </form>
-                            <input type="number" step="0.01" min="0" form="payroll-form-{{ $emp->id }}" name="base_salary" x-model="base"
+                            <input type="number" step="0.01" min="0" form="payroll-form-{{ $emp->id }}" name="base_salary" x-model.number="rows[{{ $emp->id }}].base"
                                    class="w-24 px-2 py-1.5 bg-brand-dark border border-brand-border rounded-lg text-white font-bold text-xs focus:border-brand-gold focus:outline-none">
                         </td>
                         <td class="py-2.5 px-2">
-                            <input type="number" min="0" max="31" form="payroll-form-{{ $emp->id }}" name="worked_days" value="{{ $initDays }}"
+                            <input type="number" min="0" max="31" form="payroll-form-{{ $emp->id }}" name="worked_days" x-model.number="rows[{{ $emp->id }}].days"
                                    class="w-16 px-2 py-1.5 bg-brand-dark border border-brand-border rounded-lg text-white font-bold text-xs focus:border-brand-gold focus:outline-none">
                         </td>
                         <td class="py-2.5 px-2">
-                            <input type="number" step="0.01" min="0" form="payroll-form-{{ $emp->id }}" name="bonuses" x-model="bonus"
+                            <input type="number" step="0.01" min="0" form="payroll-form-{{ $emp->id }}" name="bonuses" x-model.number="rows[{{ $emp->id }}].bonus"
                                    class="w-24 px-2 py-1.5 bg-brand-dark border border-emerald-500/40 rounded-lg text-emerald-300 font-bold text-xs focus:border-emerald-400 focus:outline-none">
                         </td>
                         <td class="py-2.5 px-2">
-                            <input type="number" step="0.01" min="0" form="payroll-form-{{ $emp->id }}" name="deductions" x-model="ded"
+                            <input type="number" step="0.01" min="0" form="payroll-form-{{ $emp->id }}" name="deductions" x-model.number="rows[{{ $emp->id }}].ded"
                                    class="w-24 px-2 py-1.5 bg-brand-dark border border-rose-500/40 rounded-lg text-rose-300 font-bold text-xs focus:border-rose-400 focus:outline-none">
                         </td>
                         <td class="py-2.5 px-2.5 whitespace-nowrap">
-                            <span class="px-2.5 py-1 rounded-lg bg-brand-yellow/15 border border-brand-yellow/40 text-brand-gold font-black text-sm"
-                                  x-text="net.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' ج.م'"></span>
+                            <span class="px-2.5 py-1 rounded-lg bg-brand-yellow/15 border border-brand-yellow/40 text-brand-gold font-black text-sm inline-block"
+                                  x-text="fmt(rowNet({{ $emp->id }})) + ' ج.م'"></span>
+                            <div x-show="rowAbsenceDiff({{ $emp->id }}) > 0" class="text-[10px] text-rose-300 font-bold mt-0.5"
+                                 x-text="'خصم غياب (' + (30 - (parseInt(rows[{{ $emp->id }}].days, 10) || 0)) + ' يوم): -' + fmt(rowAbsenceDiff({{ $emp->id }}))"></div>
                         </td>
                         <td class="py-2.5 px-2">
                             <select form="payroll-form-{{ $emp->id }}" name="status"
@@ -411,12 +457,12 @@
                 <tfoot>
                     <tr class="bg-brand-purple/80 border-t-2 border-brand-gold/40 font-black text-white">
                         <td class="py-3 px-2.5">إجمالي شهر {{ $payrollMonthName }} {{ $selectedYear }}</td>
-                        <td class="py-3 px-2.5">{{ number_format($monthPayrollSummary['base'], 2) }} ج.م</td>
-                        <td class="py-3 px-2.5">-</td>
-                        <td class="py-3 px-2.5 text-emerald-300">+{{ number_format($monthPayrollSummary['bonuses'], 2) }} ج.م</td>
-                        <td class="py-3 px-2.5 text-rose-300">-{{ number_format($monthPayrollSummary['deductions'], 2) }} ج.م</td>
-                        <td class="py-3 px-2.5 text-brand-gold text-sm">{{ number_format($monthPayrollSummary['net'], 2) }} ج.م</td>
-                        <td colspan="3" class="py-3 px-2.5 text-[11px] text-gray-300">يتم تحديث الإجمالي السنوي تلقائياً مع كل حفظ</td>
+                        <td class="py-3 px-2.5"><span x-text="fmt(totalBase)">{{ number_format($monthPayrollSummary['base'], 2) }}</span> ج.م</td>
+                        <td class="py-3 px-2.5 text-sky-300"><span x-text="totalDays">0</span> يوم</td>
+                        <td class="py-3 px-2.5 text-emerald-300">+<span x-text="fmt(totalBonuses)">{{ number_format($monthPayrollSummary['bonuses'], 2) }}</span> ج.م</td>
+                        <td class="py-3 px-2.5 text-rose-300">-<span x-text="fmt(totalDeductions)">{{ number_format($monthPayrollSummary['deductions'], 2) }}</span> ج.م</td>
+                        <td class="py-3 px-2.5 text-brand-gold text-sm"><span x-text="fmt(totalNet)">{{ number_format($monthPayrollSummary['net'], 2) }}</span> ج.م</td>
+                        <td colspan="3" class="py-3 px-2.5 text-[11px] text-gray-300">إجمالي الأعمدة يتحدث لحظياً — اضغط «حفظ» لتثبيت كل صف في الإجمالي السنوي</td>
                     </tr>
                 </tfoot>
             </table>
